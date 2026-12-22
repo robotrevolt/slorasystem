@@ -48,6 +48,19 @@ EPC is the only open source needing a free key. Without it everything else still
 with it you get true floor area and £/sqft. Register at the MHCLG *Get energy performance
 of buildings data* service, then set `EPC_API_EMAIL` and `EPC_API_KEY`.
 
+### Supabase browser configuration (foundation)
+
+The hosted HTTP service can expose the browser-safe Supabase project settings at
+`GET /api/config`. Set these Render environment variables:
+
+- `SUPABASE_URL` — the project URL from Supabase → Settings → API.
+- `SUPABASE_PUBLISHABLE_KEY` — the publishable key from Supabase → Settings → API Keys.
+
+The endpoint returns only these browser-safe values and a `supabaseConfigured` flag.
+Never put a Supabase secret/service-role key, database password, or other privileged
+credential in the browser or in source control. Database access must continue to be
+protected by Supabase Auth and the Row Level Security policies on every table.
+
 ### Build note
 
 In this environment `tsc` runs very slowly; iterate with `npx tsx` (runs the TypeScript
