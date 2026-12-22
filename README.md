@@ -61,6 +61,14 @@ Never put a Supabase secret/service-role key, database password, or other privil
 credential in the browser or in source control. Database access must continue to be
 protected by Supabase Auth and the Row Level Security policies on every table.
 
+### Workspace security migration
+
+Before enabling workspace creation or membership management, apply
+`supabase/migrations/202612220001_workspace_owner_security.sql` in the Supabase SQL
+Editor. It replaces the earlier owner-membership policy with a workspace-scoped
+owner check and adds the `create_workspace(text)` RPC so the first owner is created
+atomically. Do not enable workspace onboarding until this migration has succeeded.
+
 ### Build note
 
 In this environment `tsc` runs very slowly; iterate with `npx tsx` (runs the TypeScript
