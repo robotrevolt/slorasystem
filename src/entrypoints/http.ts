@@ -140,6 +140,22 @@ async function main(): Promise<void> {
       return send(res, 200, JSON.stringify({ ok: true, mode: "hosted" }));
     }
 
+    // Supabase project URL and publishable key are designed for browser use.
+    // Never expose service-role keys or database passwords from this endpoint.
+    if (req.method === "GET" && path === "/api/config") {
+      const supabaseUrl = process.env.SUPABASE_URL ?? "";
+      const supabasePublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? "";
+      return send(
+        res,
+        200,
+        JSON.stringify({
+          supabaseConfigured: Boolean(supabaseUrl && supabasePublishableKey),
+          supabaseUrl: supabaseUrl || null,
+          supabasePublishableKey: supabasePublishableKey || null,
+        }),
+      );
+    }
+
     if (path.startsWith("/api/")) {
       if (!authorized(req)) return send(res, 401, JSON.stringify({ error: "unauthorized" }));
       try {
