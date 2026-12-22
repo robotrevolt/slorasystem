@@ -85,6 +85,23 @@ function loadUi(): string {
   return "<!doctype html><title>uk-property-mcp</title><p>UI not found — ensure public/index.html is deployed.</p>";
 }
 
+/** Private LoraLocating sign-in and workspace onboarding page. */
+function loadApp(): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const p of [
+    join(process.cwd(), "public", "app.html"),
+    join(here, "..", "..", "public", "app.html"),
+    join(here, "..", "public", "app.html"),
+  ]) {
+    try {
+      return readFileSync(p, "utf8");
+    } catch {
+      /* try next */
+    }
+  }
+  return "<!doctype html><title>LoraLocating</title><p>App page not found — ensure public/app.html is deployed.</p>";
+}
+
 /**
  * One search of a covered city is 130KB of JSON and the page itself is 48KB.
  * Uncompressed that is most of a second on a phone, so gzip anything worth
@@ -122,6 +139,12 @@ async function main(): Promise<void> {
     const path = url.pathname;
     (res as ServerResponse & { __gzip?: boolean }).__gzip =
       /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""));
+
+    // Private LoraLocating workspace shell. Authentication and data access
+    // are enforced by Supabase Auth and table-level RLS, not by this page route.
+    if (req.method === "GET" && (path === "/app" || path === "/app/")) {
+      return send(res, 200, loadApp(), "text/html; charset=utf-8");
+    }
 
     // Public: the UI shell and health. API and MCP are token-locked below.
     if (req.method === "GET" && (path === "/" || path === "/index.html")) {
