@@ -61,6 +61,13 @@ Never put a Supabase secret/service-role key, database password, or other privil
 credential in the browser or in source control. Database access must continue to be
 protected by Supabase Auth and the Row Level Security policies on every table.
 
+The hosted `/app` route is the first LoraLocating workspace shell. It loads the
+browser-safe Supabase configuration from `/api/config`, supports passwordless email
+sign-in, lists workspaces visible to the signed-in user, and creates a first
+workspace through the `create_workspace(text)` RPC. It does not yet save property
+records or analyses. In Supabase Auth, add the deployed app URL ending in `/app`
+to the allowed redirect URLs before testing email sign-in.
+
 ### Workspace security migration
 
 Before enabling workspace creation or membership management, apply
