@@ -1,8 +1,8 @@
 # Render blueprint for One Roof.
-# In Render: New -> Blueprint -> connect this GitHub repo -> Apply.
-# UK_PROPERTY_PUBLIC=true below means no token: anyone with the URL can search
-# the board and point Claude or ChatGPT at /mcp. Flip it to false and set
-# UK_PROPERTY_TOKENS to lock it back down.
+# The hosted API and MCP endpoint must stay private. UK_PROPERTY_PUBLIC=false
+# makes /api/* and /mcp require a bearer token from UK_PROPERTY_TOKENS.
+# The landing-page shell and /health remain public; search data is token-locked.
+# Add UK_PROPERTY_TOKENS as a secret in the Render dashboard (never commit it).
 # The free plan sleeps after 15 minutes idle and takes ~50s to wake.
 services:
   - type: web
@@ -20,7 +20,7 @@ services:
       - key: UK_PROPERTY_MODE
         value: hosted
       - key: UK_PROPERTY_PUBLIC
-        value: "true"        # public experiment; set false + UK_PROPERTY_TOKENS to lock it
+        value: "false"
 # Optional, add later in the Render dashboard (Environment tab), not needed to
 # deploy: UNBLOCKER_PROVIDER + UNBLOCKER_API_KEY bring Zoopla and OpenRent in
 # from a datacentre IP, EPC_API_EMAIL + EPC_API_KEY fill EPC band and price per
