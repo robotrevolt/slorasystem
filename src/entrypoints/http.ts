@@ -529,8 +529,25 @@ async function handleApi(
     };
     try {
       const addressQuery = [property.address, property.postcode, property.area].filter(Boolean).join(", ");
+      const addressOnly = String(property.address || "").trim();
+      const postcodeInput = String(property.postcode || "").trim().toUpperCase();
       const addressResult = await pmiGet("/addresses/search", { q: addressQuery, limit: "5" });
-      const matches = Array.isArray(addressResult.results) ? addressResult.results as Array<{uprn:string|number;address:string;postcode:string;score:number;latitude?:number;longitude?:number}> : [];
+      type AddressCandidate = {uprn:string|number;address:string;postcode:string;score:number;latitude?:number;longitude?:number};
+      let matches = Array.isArray(addressResult.results) ? addressResult.results as AddressCandidate[] : [];
+      // Search is useful for broad typeahead. When it returns nothing and we
+      // have a postcode, use PMI's dedicated postcode-filtered matcher, which
+      // returns one match plus alternatives for messy CRM/listing addresses.
+      if (!matches.length && postcodeInput && addressOnly) {
+        const matchResult = await pmiPost("/addresses/match", { address:addressOnly, postcode:postcodeInput });
+        const exact = matchResult.match as Record<string,any> | undefined;
+        const alternatives = Array.isArray(matchResult.alternatives) ? matchResult.alternatives as Array<Record<string,any>> : [];
+        const normalise = (item:Record<string,any>):AddressCandidate => ({
+          uprn:item.uprn, address:String(item.address || ""), postcode:String(item.postcode || postcodeInput),
+          score:Number(item.confidence ?? item.score ?? 0), latitude:item.latitude, longitude:item.longitude
+        });
+        matches = [...(exact ? [normalise(exact)] : []), ...alternatives.map(normalise)]
+          .filter(item => item.uprn !== undefined && item.address);
+      }
       const requestedUprn = String(body.confirmUprn ?? "").trim();
       const candidates = matches.slice(0, 5);
       // Never buy a paid estimate from the first fuzzy match. Require an explicit
