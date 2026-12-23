@@ -646,11 +646,11 @@ async function handleApi(
         const detail=(await propertyUpdate.text()).slice(0,300);
         return send(res,502,JSON.stringify({error:`The verified address could not be saved, so no paid estimate was requested: ${detail}`}));
       }
-      const market = await pmiGet("/str/market", { outcode, bedrooms:String(property.bedrooms), include:"summary,historical,grade" });
+      const market = await pmiGet("/str/market", { outcode, bedrooms:String(property.bedrooms), include:"summary,historical,supply,ratings,by_bedrooms,by_listing_type,by_price_tier,demand,grade" });
       const estimate = await pmiPost("/valuations/str-estimate", {
         uprn:String(match.uprn), bedrooms:Number(property.bedrooms),
         property_type:property.property_type === "house" ? "house" : "apartment",
-        finish_quality:"average", include_comparables:false
+        finish_quality:"average", include_comparables:true
       });
       const snapshot = {
         workspace_id:workspaceId, property_id:property.id, provider:"property_market_intel",
