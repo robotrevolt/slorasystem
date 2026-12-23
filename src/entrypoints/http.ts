@@ -305,7 +305,7 @@ async function handleApi(
           const existing=await getRows("properties",{select:"id,monthly_rent,listing_status",workspace_id:`eq.${workspaceId}`,source_url:`eq.${row.url}`,limit:"1"});
           const rent=Number(row.price);
           if(existing.length){
-            const prior=existing[0];
+            const prior=existing[0]!;
             const oldRent=prior.monthly_rent==null?null:Number(prior.monthly_rent);
             await patchRow("properties",{id:`eq.${prior.id}`,workspace_id:`eq.${workspaceId}`},{monthly_rent:rent,last_verified_at:new Date().toISOString(),listing_status:prior.listing_status==="unavailable"||prior.listing_status==="possibly_withdrawn"?"relisted":prior.listing_status});
             if(oldRent!==null&&oldRent!==rent){
