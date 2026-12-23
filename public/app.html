@@ -39,7 +39,7 @@ header{padding-bottom:17px}.brand{font-size:17px;letter-spacing:.11em}.pill{back
 .property-row{background:#171a15;border-color:#30362d;border-radius:13px;padding:17px;transition:border-color .16s,transform .16s}.property-row:hover{border-color:#78663e;transform:translateY(-1px)}
 button{font-family:inherit;font-weight:700;transition:filter .15s,transform .15s}button:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}.secondary{background:#252a22;border-color:#42483a}
 input,select{background:#11140f;border-color:#3b4235}input:focus,select:focus{border-color:var(--gold);outline:2px solid #d5b56f20}
-.workspace-nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 4px}.workspace-nav button{padding:9px 13px;font-size:12px}
+.workspace-nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 4px}.workspace-nav button{min-width:120px}.workspace-view{display:none!important}.workspace-view.active-view{display:block!important}#workspaceList{display:grid;grid-template-columns:minmax(220px,1fr) auto;align-items:end;gap:14px;max-width:620px}#workspaceList label{margin:0 0 7px}#workspaceSelect{width:100%;min-height:44px;padding:10px 12px;border:1px solid #3b4235;border-radius:9px;color:var(--text)}#showCreateWorkspace{margin:0!important;min-height:44px;white-space:nowrap}.property-list{gap:8px}.property-row{padding:12px 14px}.tile[role=button]{cursor:pointer}.tile:focus-visible{outline:2px solid var(--gold);outline-offset:3px}@media(max-width:560px){#workspaceList{grid-template-columns:1fr}.workspace-nav button{flex:1;min-width:0}}.workspace-nav button{padding:9px 13px;font-size:12px}
 .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0 4px}.kpi{background:#1b1e18;border:1px solid #33392f;border-radius:13px;padding:16px}.kpi-label{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}.kpi-value{font-size:27px;font-weight:650;letter-spacing:-.04em;margin-top:6px}.kpi-sub{font-size:11px;color:var(--muted);margin-top:2px}
 .toolbar{display:grid;grid-template-columns:minmax(180px,1.5fr) minmax(140px,1fr) minmax(130px,.8fr);gap:10px;margin:14px 0}.toolbar input,.toolbar select{margin:0}
 .property-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}.property-actions select{max-width:220px;padding:9px 10px;border-radius:8px;color:var(--text)}
@@ -62,13 +62,13 @@ input,select{background:#11140f;border-color:#3b4235}input:focus,select:focus{bo
 </section>
 <section class="panel workspace hidden" id="workspacePanel">
 <div class="workspace-head"><div><div class="eyebrow">Your workspace</div><h2 id="welcome">Welcome</h2><p class="muted" id="accountEmail"></p></div><button class="secondary" id="signOut" type="button">Sign out</button></div>
-<div id="workspaceList"><label for="workspaceSelect">Choose workspace</label><select id="workspaceSelect" aria-label="Choose workspace"></select><button class="secondary" id="showCreateWorkspace" type="button" style="margin:12px 0 0">Create another workspace</button></div><div class="workspace-nav" id="workspaceNav">
+<div id="workspaceList"><div><label for="workspaceSelect">Choose workspace</label><select id="workspaceSelect" aria-label="Choose workspace"></select></div><button class="secondary" id="showCreateWorkspace" type="button">Create another workspace</button></div><div class="workspace-nav" id="workspaceNav">
 <button type="button" class="secondary active" data-scroll-to="overviewSection">Overview</button>
 <button type="button" class="secondary" data-scroll-to="propertySection">Properties</button>
 <button type="button" class="secondary" data-scroll-to="savedSearchSection">Sourcing</button>
 <button type="button" class="secondary" data-scroll-to="analystSection">Investment analysis</button>
 </div>
-<div class="section" id="overviewSection" style="margin-top:12px;padding-top:18px">
+<div class="section workspace-view active-view" id="overviewSection" style="margin-top:12px;padding-top:18px">
 <div class="workspace-head"><div><div class="eyebrow">Portfolio snapshot</div><h2>Opportunity overview</h2><p class="muted">A live summary of the properties saved in this workspace.</p></div><button class="secondary" id="refreshDashboard" type="button">Refresh workspace</button></div>
 <div class="kpi-grid">
 <div class="kpi"><div class="kpi-label">Properties tracked</div><div class="kpi-value" id="kpiProperties">—</div><div class="kpi-sub">Saved opportunities</div></div>
@@ -78,12 +78,12 @@ input,select{background:#11140f;border-color:#3b4235}input:focus,select:focus{bo
 </div>
 <p class="note">Screening scores are prioritisation aids, not investment recommendations. No property should progress to operation without verified landlord and any required building/freeholder consent.</p>
 </div>
-<div class="section hidden" id="propertySection"><div class="eyebrow">Sourcing workspace</div><h2>Capture a property</h2><p class="muted">Add a listing manually and keep its source link and permission status attached.</p><form id="propertyForm"><div class="form-grid"><div class="full"><label for="propertyAddress">Address or listing title</label><input id="propertyAddress" required maxlength="240" placeholder="e.g. 2-bed apartment, Deansgate"></div><div><label for="propertyArea">Area</label><input id="propertyArea" maxlength="120" placeholder="Manchester city centre"></div><div><label for="propertyPostcode">Postcode</label><input id="propertyPostcode" maxlength="12" placeholder="M1 1AA"></div><div><label for="propertyRent">Monthly rent (£)</label><input id="propertyRent" type="number" min="0" step="0.01" required placeholder="1200"></div><div><label for="propertyBeds">Bedrooms</label><input id="propertyBeds" type="number" min="0" max="20" step="1" placeholder="2"></div><div><label for="propertyType">Property type</label><select id="propertyType"><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="other">Other</option></select></div><div><label for="permissionStatus">Short-let permission</label><select id="permissionStatus"><option value="unconfirmed">Not confirmed (including verbal indication only)</option><option value="advertised">Advertised as short-let</option><option value="refused">Refused</option></select></div><div class="full"><label for="propertyUrl">Original listing URL</label><input id="propertyUrl" type="url" required placeholder="https://…"></div><div class="full"><label for="propertyDescription">Notes</label><input id="propertyDescription" maxlength="2000" placeholder="Agent details, condition, restrictions…"></div></div><button class="primary" id="saveProperty" type="submit">Save property</button></form><div class="status" id="propertyStatus" role="status" aria-live="polite"></div><div class="section"><div class="workspace-head"><h2>Saved properties</h2><button class="secondary" id="refreshProperties" type="button">Refresh</button></div><div class="toolbar">
+<div class="section hidden workspace-view" id="propertySection"><div class="eyebrow">Sourcing workspace</div><h2>Capture a property</h2><p class="muted">Add a listing manually and keep its source link and permission status attached.</p><form id="propertyForm"><div class="form-grid"><div class="full"><label for="propertyAddress">Address or listing title</label><input id="propertyAddress" required maxlength="240" placeholder="e.g. 2-bed apartment, Deansgate"></div><div><label for="propertyArea">Area</label><input id="propertyArea" maxlength="120" placeholder="Manchester city centre"></div><div><label for="propertyPostcode">Postcode</label><input id="propertyPostcode" maxlength="12" placeholder="M1 1AA"></div><div><label for="propertyRent">Monthly rent (£)</label><input id="propertyRent" type="number" min="0" step="0.01" required placeholder="1200"></div><div><label for="propertyBeds">Bedrooms</label><input id="propertyBeds" type="number" min="0" max="20" step="1" placeholder="2"></div><div><label for="propertyType">Property type</label><select id="propertyType"><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="other">Other</option></select></div><div><label for="permissionStatus">Short-let permission</label><select id="permissionStatus"><option value="unconfirmed">Not confirmed (including verbal indication only)</option><option value="advertised">Advertised as short-let</option><option value="refused">Refused</option></select></div><div class="full"><label for="propertyUrl">Original listing URL</label><input id="propertyUrl" type="url" required placeholder="https://…"></div><div class="full"><label for="propertyDescription">Notes</label><input id="propertyDescription" maxlength="2000" placeholder="Agent details, condition, restrictions…"></div></div><button class="primary" id="saveProperty" type="submit">Save property</button></form><div class="status" id="propertyStatus" role="status" aria-live="polite"></div><div class="section"><div class="workspace-head"><h2>Saved properties</h2><button class="secondary" id="refreshProperties" type="button">Refresh</button></div><div class="toolbar">
 <input id="propertyFilter" type="search" placeholder="Search address, area or postcode" aria-label="Search saved properties">
 <select id="stageFilter" aria-label="Filter by pipeline stage"><option value="">All pipeline stages</option><option value="discovered">Discovered</option><option value="under_review">Under review</option><option value="shortlisted">Shortlisted</option><option value="landlord_contacted">Landlord contacted</option><option value="permission_pending">Permission pending</option><option value="viewing_scheduled">Viewing scheduled</option><option value="viewing_completed">Viewing completed</option><option value="negotiation">Negotiation</option><option value="due_diligence">Due diligence</option><option value="agreement_checks">Agreement checks</option><option value="signed">Signed</option><option value="onboarded">Onboarded</option><option value="rejected">Rejected</option><option value="withdrawn">Withdrawn</option></select>
 <select id="permissionFilter" aria-label="Filter by permission"><option value="">All permission statuses</option><option value="unconfirmed">Unconfirmed</option><option value="advertised">Advertised only</option><option value="confirmed">Written permission confirmed</option><option value="refused">Refused</option></select>
 </div><div class="property-list" id="propertyList"></div></div></div>
-<div class="section hidden" id="savedSearchSection">
+<div class="section hidden workspace-view" id="savedSearchSection">
 <div class="eyebrow">Automated sourcing setup</div><h2>Saved searches</h2>
 <p class="muted">Save target areas and rental criteria, then run a search when you choose. The interval is a planning preference only; automatic scheduled collection is not active yet.</p>
 <form id="savedSearchForm"><div class="form-grid">
@@ -101,20 +101,20 @@ input,select{background:#11140f;border-color:#3b4235}input:focus,select:focus{bo
 <div class="status" id="monitorStatus" role="status" aria-live="polite"></div>
 </div><div class="status" id="savedSearchStatus" role="status" aria-live="polite"></div><div id="savedSearchList" class="property-list"></div>
 </div>
-<div class="section hidden" id="analystSection">
+<div class="section hidden workspace-view" id="analystSection">
 <div class="eyebrow">Property intelligence</div><h2 id="analystTitle">Property Analyst</h2>
-<p class="muted">Build a transparent first-pass rent-to-rent assessment. Enter your own assumptions; no market rates or occupancy figures are invented.</p>
+<p class="muted">Select a saved property and LoraLocating will retrieve available market evidence, standardise its address and prepare the investment assessment. You should not need to enter nightly rates or operating assumptions manually.</p>
 <div class="section" style="margin-top:14px">
 <h3>Market intelligence</h3>
-<p class="muted">Retrieve UK short-let market benchmarks and a property-level 12-month revenue projection. This uses an estimated 54 PMI credits per research run and stores the source evidence in this workspace.</p>
-<div class="form-grid" id="marketAddressForm">
+<p class="muted">Automatic property-address matching and short-let market research. A paid property estimate will only run after the exact property match and credit cost are shown for approval.</p>
+<div class="form-grid hidden" id="marketAddressForm">
 <div class="full"><label for="marketAddress">Full property / flat address</label><input id="marketAddress" maxlength="240" placeholder="Flat number, building, street"></div>
 <div><label for="marketArea">Town / area</label><input id="marketArea" maxlength="120" placeholder="Manchester"></div>
 <div><label for="marketPostcode">Postcode</label><input id="marketPostcode" maxlength="12" autocomplete="postal-code" placeholder="M1 2EG"></div>
 <div class="full"><button class="secondary" id="saveMarketAddress" type="button">Save address details</button></div>
 </div>
-<button class="secondary" id="researchMarket" type="button">Find matching addresses (PMI)</button>
-<p class="note">Address matching is free/low-cost relative to the property estimate. You must select the exact flat or property before any paid estimate is requested.</p>
+<button class="secondary" id="researchMarket" type="button">Run automatic property research</button>
+<p class="note">Address records are normalised to a consistent UK format before lookup. No paid estimate is started without your approval.</p>
 <div class="status" id="marketStatus" role="status" aria-live="polite"></div>
 <div id="marketResults" class="hidden"></div>
 </div>
@@ -152,9 +152,9 @@ input,select{background:#11140f;border-color:#3b4235}input:focus,select:focus{bo
 <div class="full"><div class="property-meta" id="optimisticCostTotal">Other monthly costs total: £0</div></div></div>
 </div>
 <div class="form-grid"><div class="full"><label for="analystStartup">Estimated one-off startup costs (£)</label><input id="analystStartup" type="number" min="0" step="1" placeholder="Furnishing, deposit, setup etc."></div><div class="full"><label for="analystEvidence">Evidence and assumptions</label><input id="analystEvidence" maxlength="1200" placeholder="Add comparable listings, agent confirmation, cost sources or research links"></div></div>
-<button class="primary" id="runAnalysis" type="button">Calculate all three scenarios</button>
+<button class="primary hidden" id="runAnalysis" type="button">Calculate all three scenarios</button>
 <div class="status" id="analystStatus" role="status" aria-live="polite"></div>
-<div id="analystResults" class="hidden"></div><div class="section" id="analysisHistory"><h3>Saved assessment history</h3><p class="muted">Previous scenario runs for this property.</p><div id="analysisHistoryList" class="property-list"><div class="empty-state">Select a property to view its saved assessments.</div></div></div>
+<div id="analystResults" class="hidden"></div></div>\n<div class="section" id="analysisHistory"><h3>Saved assessment history</h3><p class="muted">Previous scenario runs for this property.</p><div id="analysisHistoryList" class="property-list"><div class="empty-state">Select a property to view its saved assessments.</div></div></div>
 </div>
 <div id="createArea" class="hidden"><label for="workspaceName">Workspace name</label><input id="workspaceName" maxlength="80" value="LoraLocating"><button class="primary" id="createWorkspace" type="button">Create workspace</button></div>
 <div class="status" id="workspaceStatus" role="status" aria-live="polite"></div>
@@ -198,7 +198,7 @@ function rememberWorkspace(id){
  if(!workspacePreferenceKey||!id)return;
  try{localStorage.setItem(workspacePreferenceKey,id)}catch{}
 }
-function safeHttpUrl(value){
+function normaliseUkAddress(address,postcode){\n const clean=value=>String(value||"").replace(/\\s+/g," ").replace(/\\s*,\\s*/g,", ").trim().replace(/^,+|,+$/g,"");\n const pc=clean(postcode).toUpperCase().replace(/\\s+/g,"");\n const formattedPostcode=pc.length>3?pc.slice(0,-3)+" "+pc.slice(-3):pc;\n return {address:clean(address),postcode:formattedPostcode};\n}\nfunction safeHttpUrl(value){
  try{
   const parsed=new URL(value);
   return parsed.protocol==="https:"||parsed.protocol==="http:" ? parsed.href : null;
@@ -527,7 +527,7 @@ async function requestMarketResearch(confirmUprn=null){
   }
   renderMarketResearch(payload);
   status("marketStatus","Market research retrieved and saved. The verified address was also saved to this property.");
- }catch(error){status("marketStatus",error.message||"Could not retrieve market research.",true)}
+ }catch(error){\n  const message=String(error.message||"Could not retrieve market research.");\n  const limited=/429|rate.?limit/i.test(message);\n  status("marketStatus",limited?"PMI has temporarily rate-limited address searches. Wait at least 10 seconds before another attempt; no property estimate was run.":message,true);\n }
  finally{button.disabled=false}
 }
 $("researchMarket").addEventListener("click",()=>void requestMarketResearch());
@@ -539,7 +539,7 @@ $("saveMarketAddress").addEventListener("click",async()=>{
  if(!selectedAnalysisProperty||!activeWorkspaceId)return;
  const button=$("saveMarketAddress");button.disabled=true;
  try{
-  const address=$("marketAddress").value.trim(),postcode=$("marketPostcode").value.trim().toUpperCase(),area=$("marketArea").value.trim();
+  const normalized=normaliseUkAddress($("marketAddress").value,$("marketPostcode").value),address=normalized.address,postcode=normalized.postcode,area=$("marketArea").value.trim().replace(/\\s+/g," ");
   if(!address)throw new Error("Enter the full building or flat address.");
   if(postcode&&!/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/.test(postcode))throw new Error("Enter a valid UK postcode, for example M1 2EG.");
   const {error}=await supabase.from("properties").update({address,postcode:postcode||null,area:area||null}).eq("id",selectedAnalysisProperty).eq("workspace_id",activeWorkspaceId);
