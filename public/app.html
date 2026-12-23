@@ -360,7 +360,7 @@ async function loadProperties(){
   if(p.property_type==="apartment"){score+=15;reasons.push("apartment")}else if(p.property_type==="house"){score+=9;reasons.push("house")}
   if(Number(p.monthly_rent)>0){score+=15;reasons.push("rent supplied")}else gaps.push("monthly rent missing");
   if(p.area||p.postcode){score+=10;reasons.push("location supplied")}else gaps.push("location needs verification");
-  if(p.permission_status==="confirmed"){score+=35;reasons.push("permission marked confirmed")}else if(p.permission_status==="advertised"){score+=10;gaps.push("advertised status is not written permission")}else if(p.permission_status==="refused"){gaps.push("permission refused");score=Math.min(score,10)}else gaps.push("written short-let permission unconfirmed");
+  if(p.permission_status==="confirmed"&&latestEvidence.has(p.id)){score+=35;reasons.push("written permission evidence link recorded")}else if(p.permission_status==="confirmed"){gaps.push("permission marked confirmed but no evidence link is recorded")}else if(p.permission_status==="advertised"){score+=10;gaps.push("advertised status is not written permission")}else if(p.permission_status==="refused"){gaps.push("permission refused");score=Math.min(score,10)}else gaps.push("written short-let permission unconfirmed");
   if(assessment){
    if(Number(assessment.monthly_profit)>0){score+=Math.min(15,Math.max(0,Number(assessment.monthly_profit)/100));reasons.push("positive modelled monthly profit")}
    else if(Number(assessment.monthly_profit)<=0){score-=10;gaps.push("latest realistic scenario is not profitable")}
@@ -373,7 +373,7 @@ async function loadProperties(){
    if(marketGrade>=70)score+=5;else if(marketGrade>0&&marketGrade<45)score-=5;
   }else gaps.push("PMI short-let evidence not yet retrieved");
   if(p.listing_status!=="active")gaps.push("listing status is "+p.listing_status);
-  score=Math.max(0,Math.min(100,score));if(p.permission_status!=="confirmed")score=Math.min(score,49);if(p.permission_status==="refused")score=0;
+  score=Math.max(0,Math.min(100,score));if(p.permission_status!=="confirmed"||!latestEvidence.has(p.id))score=Math.min(score,49);if(p.permission_status==="refused")score=0;
   return {...p,assessment,marketEvidence,screenScore:Math.round(score),screenReasons:reasons,screenGaps:gaps};
  }).sort((a,b)=>b.screenScore-a.screenScore);
  const query=($("propertyFilter")?.value||"").trim().toLowerCase(),stage=($("stageFilter")?.value||""),permission=($("permissionFilter")?.value||"");
