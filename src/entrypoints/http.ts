@@ -481,6 +481,90 @@ async function handleApi(
     return send(res, 200, JSON.stringify({ status: "ok", searchName: saved.name, locations, count: filtered.length, results: filtered, sources }));
   }
 
+
+  if (path === "/api/market-intelligence") {
+    if (req.method !== "POST") return send(res, 405, JSON.stringify({ error: "method_not_allowed" }));
+    const token = (req.headers.authorization ?? "").replace(/^Bearer\\s+/i, "").trim();
+    const workspaceId = String(body.workspaceId ?? "");
+    const propertyId = String(body.propertyId ?? "");
+    if (!token || !workspaceId || !propertyId) return send(res, 400, JSON.stringify({ error: "Missing sign-in, workspace or property details." }));
+    const supabaseUrl = process.env.SUPABASE_URL ?? "";
+    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? "";
+    const pmiKey = process.env.PMI_API_KEY ?? "";
+    if (!supabaseUrl || !publishableKey) return send(res, 503, JSON.stringify({ error: "Workspace authentication is not configured." }));
+    if (!pmiKey) return send(res, 503, JSON.stringify({ error: "PMI market data is not configured on the server." }));
+    const userHeaders = { apikey: publishableKey, Authorization: `Bearer ${token}`, Accept: "application/json" };
+    const authResponse = await fetch(`${supabaseUrl}/auth/v1/user`, { headers: userHeaders });
+    if (!authResponse.ok) return send(res, 401, JSON.stringify({ error: "Your sign-in has expired. Please sign in again." }));
+    const user = await authResponse.json() as { id?: string };
+    if (!user.id) return send(res, 401, JSON.stringify({ error: "Could not verify your sign-in." }));
+    const memberUrl = new URL(`${supabaseUrl}/rest/v1/workspace_members`);
+    memberUrl.search = new URLSearchParams({ select: "workspace_id", workspace_id: `eq.${workspaceId}`, user_id: `eq.${user.id}`, limit: "1" }).toString();
+    const memberResponse = await fetch(memberUrl, { headers: userHeaders });
+    if (!memberResponse.ok) return send(res, 403, JSON.stringify({ error: "Could not verify workspace access." }));
+    const members = await memberResponse.json() as Array<{ workspace_id: string }>;
+    if (!members.length) return send(res, 403, JSON.stringify({ error: "You do not have access to this workspace." }));
+    const propertyUrl = new URL(`${supabaseUrl}/rest/v1/properties`);
+    propertyUrl.search = new URLSearchParams({ select: "id,address,area,postcode,bedrooms,property_type,workspace_id", id: `eq.${propertyId}`, workspace_id: `eq.${workspaceId}`, limit: "1" }).toString();
+    const propertyResponse = await fetch(propertyUrl, { headers: userHeaders });
+    if (!propertyResponse.ok) return send(res, 502, JSON.stringify({ error: "Could not load the property for market research." }));
+    const properties = await propertyResponse.json() as Array<{id:string;address:string;area:string|null;postcode:string|null;bedrooms:number|null;property_type:string|null;workspace_id:string}>;
+    const property = properties[0];
+    if (!property) return send(res, 404, JSON.stringify({ error: "Property not found in this workspace." }));
+    if (!Number.isInteger(property.bedrooms) || Number(property.bedrooms) < 1) return send(res, 400, JSON.stringify({ error: "Add the verified bedroom count before requesting an STR estimate." }));
+    const pmiHeaders = { Authorization: `Bearer ${pmiKey}`, Accept: "application/json", "Content-Type": "application/json" };
+    const pmiGet = async (path: string, params: Record<string,string>) => {
+      const u = new URL(`https://api.propertymarketintel.com/v1${path}`);
+      u.search = new URLSearchParams(params).toString();
+      const response = await fetch(u, { headers: pmiHeaders });
+      const raw = await response.text();
+      if (!response.ok) throw new Error(`PMI ${path} failed (${response.status}): ${raw.slice(0,350)}`);
+      return JSON.parse(raw) as Record<string, any>;
+    };
+    const pmiPost = async (path: string, payload: Record<string,unknown>) => {
+      const response = await fetch(`https://api.propertymarketintel.com/v1${path}`, { method:"POST", headers:pmiHeaders, body:JSON.stringify(payload) });
+      const raw = await response.text();
+      if (!response.ok) throw new Error(`PMI ${path} failed (${response.status}): ${raw.slice(0,350)}`);
+      return JSON.parse(raw) as Record<string, any>;
+    };
+    try {
+      const addressQuery = [property.address, property.postcode, property.area].filter(Boolean).join(", ");
+      const addressResult = await pmiGet("/addresses/search", { q: addressQuery, limit: "5" });
+      const matches = Array.isArray(addressResult.results) ? addressResult.results as Array<{uprn:string|number;address:string;postcode:string;score:number;latitude?:number;longitude?:number}> : [];
+      const match = matches[0];
+      if (!match || Number(match.score) < 0.72) {
+        return send(res, 200, JSON.stringify({ ok:false, needsAddressReview:true, addressQuery, candidates:matches.slice(0,5), message:"PMI could not confidently resolve this address. No property-level revenue estimate was purchased." }));
+      }
+      const postcode = property.postcode || match.postcode;
+      const outcode = String(postcode ?? "").trim().toUpperCase().split(/\\s+/)[0];
+      if (!outcode) return send(res, 422, JSON.stringify({ error:"PMI resolved the property but did not return a usable postcode for market research." }));
+      const market = await pmiGet("/str/market", { outcode, bedrooms:String(property.bedrooms), include:"summary,historical,grade" });
+      const estimate = await pmiPost("/valuations/str-estimate", {
+        uprn:String(match.uprn), bedrooms:Number(property.bedrooms),
+        property_type:property.property_type === "house" ? "house" : "apartment",
+        finish_quality:"average", include_comparables:false
+      });
+      const snapshot = {
+        workspace_id:workspaceId, property_id:property.id, provider:"property_market_intel",
+        query_address:addressQuery, resolved_address:match.address, uprn:String(match.uprn),
+        postcode, bedrooms:Number(property.bedrooms), market_data:market,
+        property_estimate:estimate, retrieved_at:new Date().toISOString(), created_by:user.id
+      };
+      const saveResponse = await fetch(`${supabaseUrl}/rest/v1/market_data_snapshots`, {
+        method:"POST", headers:{...userHeaders,"Content-Type":"application/json",Prefer:"return=minimal"},
+        body:JSON.stringify(snapshot)
+      });
+      if (!saveResponse.ok) {
+        const detail=(await saveResponse.text()).slice(0,350);
+        return send(res, 502, JSON.stringify({ error:`PMI research completed, but saving the evidence failed: ${detail}`, research: { market, estimate, resolvedAddress:match.address, postcode, uprn:String(match.uprn) } }));
+      }
+      return send(res,200,JSON.stringify({ok:true,provider:"Property Market Intel",resolvedAddress:match.address,postcode,outcode,bedrooms:Number(property.bedrooms),market,estimate,retrievedAt:snapshot.retrieved_at,creditsEstimate:54,creditNote:"Estimated 1 address lookup + 3 market analysis + 50 property-level estimate credits."}));
+    } catch (error) {
+      const message=error instanceof Error?error.message:String(error);
+      return send(res,502,JSON.stringify({error:message.includes("PMI")?message:"Market research provider request failed. Check PMI account access and try again."}));
+    }
+  }
+
   if (path === "/api/intelligence") {
     const address = body.address ? String(body.address) : undefined;
     const postcode =
