@@ -90,11 +90,11 @@ input,select{background:#11140f;border-color:#3b4235}input:focus,select:focus{bo
 <div><label for="searchName">Search name</label><input id="searchName" maxlength="100" required placeholder="e.g. Manchester 2-bed apartments"></div>
 <div><label for="searchLocations">Areas (comma separated)</label><input id="searchLocations" maxlength="500" required placeholder="Manchester city centre, Salford"></div>
 <div><label for="searchMinBeds">Minimum bedrooms</label><input id="searchMinBeds" type="number" min="0" max="20" step="1" value="1"></div>
-<div><label for="searchMaxBeds">Maximum bedrooms</label><input id="searchMaxBeds" type="number" min="0" max="20" step="1" value="3"></div>
+<div><label for="searchMaxBeds">Maximum bedrooms</label><input id="searchMaxBeds" type="number" min="0" max="20" step="1" value="2"></div>
 <div><label for="searchMinRent">Minimum monthly rent (£)</label><input id="searchMinRent" type="number" min="0" step="50" placeholder="0"></div>
 <div><label for="searchMaxRent">Maximum monthly rent (£)</label><input id="searchMaxRent" type="number" min="0" step="50" placeholder="1800"></div>
 <div><label for="searchTypes">Property types (comma separated)</label><input id="searchTypes" maxlength="200" value="apartment, house"></div>
-<div><label for="searchCadence">Planned search interval (hours)</label><input id="searchCadence" type="number" min="1" max="168" step="1" value="12"></div>
+<div><label for="searchCadence">Preferred interval (hours, not scheduled)</label><select id="searchCadence"><option value="6">6 hours</option><option value="12" selected>12 hours</option><option value="24">24 hours</option><option value="48">48 hours</option></select></div>
 </div><button class="primary" id="saveSearch" type="submit">Save search criteria</button></form>
 <div class="status" id="savedSearchStatus" role="status" aria-live="polite"></div><div id="savedSearchList" class="property-list"></div>
 </div>
@@ -240,7 +240,7 @@ $("savedSearchForm").addEventListener("submit",async(event)=>{
  if(minBeds!==null&&maxBeds!==null&&minBeds>maxBeds){status("savedSearchStatus","Minimum bedrooms cannot exceed maximum bedrooms.",true);button.disabled=false;return}
  if(minRent!==null&&maxRent!==null&&minRent>maxRent){status("savedSearchStatus","Minimum rent cannot exceed maximum rent.",true);button.disabled=false;return}
  const record={workspace_id:activeWorkspaceId,name:$("searchName").value.trim(),locations:$("searchLocations").value.split(",").map(x=>x.trim()).filter(Boolean),min_beds:minBeds,max_beds:maxBeds,min_rent:minRent,max_rent:maxRent,property_types:$("searchTypes").value.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean),enabled:true,cadence_hours:Number($("searchCadence").value),created_by:currentUserId};
- try{const {error}=await supabase.from("saved_searches").insert(record);if(error)throw error;$("savedSearchForm").reset();$("searchMinBeds").value="1";$("searchMaxBeds").value="3";$("searchTypes").value="apartment, house";$("searchCadence").value="12";status("savedSearchStatus","Search criteria saved.");await loadSavedSearches()}catch(error){status("savedSearchStatus",error.message,true)}finally{button.disabled=false}
+ try{const {error}=await supabase.from("saved_searches").insert(record);if(error)throw error;$("savedSearchForm").reset();$("searchMinBeds").value="1";$("searchMaxBeds").value="2";$("searchTypes").value="apartment, house";$("searchCadence").value="12";status("savedSearchStatus","Search criteria saved.");await loadSavedSearches()}catch(error){status("savedSearchStatus",error.message,true)}finally{button.disabled=false}
 });
 $("savedSearchList").addEventListener("click",async(event)=>{
  const run=event.target.closest("[data-run-search]");
