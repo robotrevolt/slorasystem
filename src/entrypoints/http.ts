@@ -486,17 +486,19 @@ async function handleApi(
     let autoSaved = 0;
     const saveErrors: string[] = [];
     for (const row of filtered) {
-      if (!row.url) continue;
+      // Stable source URL is mandatory; never collapse unrelated listings into a blank portal ID.
+      // Production has a workspace/source_url unique index, used as the canonical dedupe key.
+      if (!row.url) { saveErrors.push("Listing skipped: source URL missing."); continue; }
       const propertyUrl = new URL(`${supabaseUrl}/rest/v1/properties`);
-      propertyUrl.searchParams.set("on_conflict", "workspace_id,source_name,source_listing_id");
+      propertyUrl.searchParams.set("on_conflict", "workspace_id,source_url");
       const propertyRecord = {
         workspace_id: workspaceId,
         source_name: String(row.portal ?? "unknown"),
-        source_listing_id: String(row.id ?? ""),
+        source_listing_id: String(row.id ?? row.url),
         source_url: row.url,
         address: row.address || "Address not supplied",
         area: null,
-        postcode: null,
+        postcode: row.address ? extractPostcode(row.address) ?? null : null,
         property_type: row.kind === "flat" ? "apartment" : ["terraced","semi-detached","detached","bungalow"].includes(row.kind ?? "") ? "house" : "other",
         bedrooms: row.bedrooms ?? null,
         monthly_rent: row.rentPeriod === "pw" ? Number(row.price) * 52 / 12 : Number(row.price),
