@@ -550,14 +550,8 @@ async function handleApi(
       const postcode = match.postcode || property.postcode;
       const outcode = String(postcode ?? "").trim().toUpperCase().split(/\s+/)[0];
       if (!outcode) return send(res, 422, JSON.stringify({ error:"PMI resolved the property but did not return a usable postcode for market research." }));
-      const market = await pmiGet("/str/market", { outcode, bedrooms:String(property.bedrooms), include:"summary,historical,grade" });
-      const estimate = await pmiPost("/valuations/str-estimate", {
-        uprn:String(match.uprn), bedrooms:Number(property.bedrooms),
-        property_type:property.property_type === "house" ? "house" : "apartment",
-        finish_quality:"average", include_comparables:false
-      });
-      // Persist the provider-confirmed postal address on this workspace property
-      // before attaching its paid evidence snapshot.
+      // Persist the provider-confirmed postal address before any paid estimate.
+      // If the workspace update fails, stop here so no estimate credits are spent.
       const propertyUpdate = await fetch(propertyUrl, {
         method:"PATCH",
         headers:{...userHeaders,"Content-Type":"application/json",Prefer:"return=minimal"},
@@ -565,8 +559,14 @@ async function handleApi(
       });
       if (!propertyUpdate.ok) {
         const detail=(await propertyUpdate.text()).slice(0,300);
-        return send(res,502,JSON.stringify({error:`PMI research completed, but the verified property address could not be saved: ${detail}`}));
+        return send(res,502,JSON.stringify({error:`The verified address could not be saved, so no paid estimate was requested: ${detail}`}));
       }
+      const market = await pmiGet("/str/market", { outcode, bedrooms:String(property.bedrooms), include:"summary,historical,grade" });
+      const estimate = await pmiPost("/valuations/str-estimate", {
+        uprn:String(match.uprn), bedrooms:Number(property.bedrooms),
+        property_type:property.property_type === "house" ? "house" : "apartment",
+        finish_quality:"average", include_comparables:false
+      });
       const snapshot = {
         workspace_id:workspaceId, property_id:property.id, provider:"property_market_intel",
         query_address:addressQuery, resolved_address:match.address, uprn:String(match.uprn),
