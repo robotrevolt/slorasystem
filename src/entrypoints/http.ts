@@ -338,7 +338,7 @@ async function handleApi(
               priceChanges++;
             }
           }else{
-            const inserted=await postRow("properties",{workspace_id:workspaceId,source_name:String(row.portal??"unknown"),source_listing_id:String(row.id??""),source_url:row.url,address:row.address??"Address not supplied",area:null,postcode:null,property_type:row.kind==="flat"?"apartment":["terraced","semi-detached","detached","bungalow"].includes(row.kind??"")?"house":"other",bedrooms:row.bedrooms??null,monthly_rent:rent,description:row.description??null,image_urls:row.image?[row.image]:[],permission_status:"unconfirmed",pipeline_stage:"discovered",last_verified_at:new Date().toISOString(),listing_status:"active"});
+            const inserted=await postRow("properties",{workspace_id:workspaceId,source_name:String(row.portal??"unknown"),source_listing_id:String(row.id??row.url),source_url:row.url,address:row.address??"Address not supplied",area:null,postcode:row.address?extractPostcode(row.address)??null:null,property_type:row.kind==="flat"?"apartment":["terraced","semi-detached","detached","bungalow"].includes(row.kind??"")?"house":"other",bedrooms:row.bedrooms??null,monthly_rent:rent,description:row.description??null,image_urls:row.image?[row.image]:[],permission_status:"unconfirmed",pipeline_stage:"discovered",last_verified_at:new Date().toISOString(),listing_status:"active"});
             const propertyId=inserted[0]?.id;
             if(propertyId)await postRow("pipeline_events",{workspace_id:workspaceId,property_id:propertyId,event_type:"monitor_new_listing",note:`Found by saved search “${String(saved.name)}”. Availability and landlord permission are unverified. Source: ${row.url}`});
             newListings++;
