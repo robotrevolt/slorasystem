@@ -63,7 +63,14 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
 <div class="section" style="margin-top:14px">
 <h3>Market intelligence</h3>
 <p class="muted">Retrieve UK short-let market benchmarks and a property-level 12-month revenue projection. This uses an estimated 54 PMI credits per research run and stores the source evidence in this workspace.</p>
-<button class="secondary" id="researchMarket" type="button">Research this property (PMI)</button>
+<div class="form-grid" id="marketAddressForm">
+<div class="full"><label for="marketAddress">Full property / flat address</label><input id="marketAddress" maxlength="240" placeholder="Flat number, building, street"></div>
+<div><label for="marketArea">Town / area</label><input id="marketArea" maxlength="120" placeholder="Manchester"></div>
+<div><label for="marketPostcode">Postcode</label><input id="marketPostcode" maxlength="12" autocomplete="postal-code" placeholder="M1 2EG"></div>
+<div class="full"><button class="secondary" id="saveMarketAddress" type="button">Save address details</button></div>
+</div>
+<button class="secondary" id="researchMarket" type="button">Find matching addresses (PMI)</button>
+<p class="note">Address matching is free/low-cost relative to the property estimate. You must select the exact flat or property before any paid estimate is requested.</p>
 <div class="status" id="marketStatus" role="status" aria-live="polite"></div>
 <div id="marketResults" class="hidden"></div>
 </div>
@@ -311,26 +318,52 @@ function renderMarketResearch(data){
  const retrieved=document.createElement("p");retrieved.className="note";retrieved.textContent="Source: Property Market Intel · Retrieved "+new Date(data.retrievedAt).toLocaleString("en-GB")+" · Estimated 54 API credits.";section.append(retrieved);
  root.append(section);root.classList.remove("hidden");
 }
-$("researchMarket").addEventListener("click",async()=>{
+async function requestMarketResearch(confirmUprn=null){
  if(!selectedAnalysisProperty||!activeWorkspaceId)return;
  const button=$("researchMarket"),workspaceId=activeWorkspaceId,propertyId=selectedAnalysisProperty;
- button.disabled=true;status("marketStatus","Resolving the property and retrieving market evidence…");
+ button.disabled=true;status("marketStatus",confirmUprn?"Confirming address and requesting the property estimate…":"Searching PMI for matching addresses…");
  $("marketResults").classList.add("hidden");
  try{
   const {data:{session}}=await supabase.auth.getSession();
   if(!session?.access_token)throw new Error("Your sign-in has expired. Please sign in again.");
-  const response=await fetch("/api/market-intelligence",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({workspaceId,propertyId})});
+  const response=await fetch("/api/market-intelligence",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({workspaceId,propertyId,confirmUprn})});
   const payload=await response.json();
   if(!response.ok)throw new Error(payload.error||"Market research failed.");
   if(payload.needsAddressReview){
-   const box=document.createElement("div");box.className="tile";box.append(metricLine("Address searched",payload.addressQuery||""));box.append(metricLine("Result","Address needs manual verification; no 50-credit estimate was purchased."));
-   for(const candidate of payload.candidates||[])box.append(metricLine(candidate.address,"UPRN "+candidate.uprn+" · match "+Math.round(candidate.score*100)+"%"));
+   const box=document.createElement("div");box.className="tile";
+   box.append(metricLine("Address searched",payload.addressQuery||""));
+   box.append(metricLine("Next step",payload.message));
+   for(const candidate of payload.candidates||[]){
+    const card=document.createElement("div");card.className="property-row";
+    card.append(metricLine("PMI address",candidate.address||"Address not supplied"));
+    card.append(metricLine("UPRN / match",String(candidate.uprn)+" · "+Math.round(Number(candidate.score||0)*100)+"%"));
+    const choose=document.createElement("button");choose.type="button";choose.className="secondary";choose.textContent="Confirm this exact property and run estimate";choose.dataset.confirmUprn=String(candidate.uprn);card.append(choose);box.append(card);
+   }
    $("marketResults").replaceChildren(box);$("marketResults").classList.remove("hidden");
-   status("marketStatus",payload.message,true);return;
+   status("marketStatus",payload.message,!payload.candidates?.length);return;
   }
   renderMarketResearch(payload);
-  status("marketStatus","Market research retrieved and saved to this workspace.");
+  status("marketStatus","Market research retrieved and saved. The verified address was also saved to this property.");
  }catch(error){status("marketStatus",error.message||"Could not retrieve market research.",true)}
+ finally{button.disabled=false}
+}
+$("researchMarket").addEventListener("click",()=>void requestMarketResearch());
+$("marketResults").addEventListener("click",event=>{
+ const choice=event.target.closest("[data-confirm-uprn]");
+ if(choice){$("marketResults").classList.add("hidden");void requestMarketResearch(choice.dataset.confirmUprn)}
+});
+$("saveMarketAddress").addEventListener("click",async()=>{
+ if(!selectedAnalysisProperty||!activeWorkspaceId)return;
+ const button=$("saveMarketAddress");button.disabled=true;
+ try{
+  const address=$("marketAddress").value.trim(),postcode=$("marketPostcode").value.trim().toUpperCase(),area=$("marketArea").value.trim();
+  if(!address)throw new Error("Enter the full building or flat address.");
+  if(postcode&&!/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/.test(postcode))throw new Error("Enter a valid UK postcode, for example M1 2EG.");
+  const {error}=await supabase.from("properties").update({address,postcode:postcode||null,area:area||null}).eq("id",selectedAnalysisProperty).eq("workspace_id",activeWorkspaceId);
+  if(error)throw error;
+  status("marketStatus","Address details saved. Search PMI for matching addresses.");
+  await loadProperties();
+ }catch(error){status("marketStatus",error.message||"Could not save address details.",true)}
  finally{button.disabled=false}
 });
 
@@ -341,7 +374,14 @@ $("propertyList").addEventListener("click",event=>{
  if(!button)return;
  selectedAnalysisProperty=button.dataset.analyseProperty;
  $("marketResults").classList.add("hidden");
- status("marketStatus","Ready to research this property.");
+ const propertyRow=button.closest(".property-row");
+ const savedAddress=propertyRow.querySelector("strong")?.textContent||"";
+ $("marketAddress").value=savedAddress;
+ const meta=propertyRow.querySelector(".property-meta")?.textContent||"";
+ const postcodeMatch=meta.match(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i);
+ $("marketPostcode").value=postcodeMatch?postcodeMatch[0].toUpperCase():"";
+ $("marketArea").value="";
+ status("marketStatus","Check or complete the property's full address and postcode before matching.");
  const title=button.closest(".property-row").querySelector("strong").textContent;
  $("analystTitle").textContent="Assessment: "+title;
  $("analystSection").classList.remove("hidden");

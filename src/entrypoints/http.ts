@@ -531,13 +531,36 @@ async function handleApi(
       const addressQuery = [property.address, property.postcode, property.area].filter(Boolean).join(", ");
       const addressResult = await pmiGet("/addresses/search", { q: addressQuery, limit: "5" });
       const matches = Array.isArray(addressResult.results) ? addressResult.results as Array<{uprn:string|number;address:string;postcode:string;score:number;latitude?:number;longitude?:number}> : [];
-      const match = matches[0];
-      if (!match || Number(match.score) < 0.85) {
-        return send(res, 200, JSON.stringify({ ok:false, needsAddressReview:true, addressQuery, candidates:matches.slice(0,5), message:"PMI could not confidently resolve this address. No property-level revenue estimate was purchased." }));
+      const requestedUprn = String(body.confirmUprn ?? "").trim();
+      const candidates = matches.slice(0, 5);
+      // Never buy a paid estimate from the first fuzzy match. Require an explicit
+      // user choice, then verify that the chosen UPRN is still in PMI's live result.
+      if (!requestedUprn) {
+        return send(res, 200, JSON.stringify({
+          ok:false, needsAddressReview:true, addressQuery, candidates,
+          message: candidates.length
+            ? "Choose the exact address below. No paid property estimate has been purchased."
+            : "PMI found no address candidates. Add a full flat or building address and postcode, then search again. No paid estimate has been purchased."
+        }));
       }
-      const postcode = property.postcode || match.postcode;
+      const match = candidates.find(candidate => String(candidate.uprn) === requestedUprn);
+      if (!match) {
+        return send(res, 409, JSON.stringify({ error:"That address choice is no longer in the current PMI results. Search again and select a current match." }));
+      }
+      const postcode = match.postcode || property.postcode;
       const outcode = String(postcode ?? "").trim().toUpperCase().split(/\s+/)[0];
       if (!outcode) return send(res, 422, JSON.stringify({ error:"PMI resolved the property but did not return a usable postcode for market research." }));
+      // Persist the provider-confirmed postal address before any paid estimate.
+      // If the workspace update fails, stop here so no estimate credits are spent.
+      const propertyUpdate = await fetch(propertyUrl, {
+        method:"PATCH",
+        headers:{...userHeaders,"Content-Type":"application/json",Prefer:"return=minimal"},
+        body:JSON.stringify({address:match.address,postcode,area:property.area || null})
+      });
+      if (!propertyUpdate.ok) {
+        const detail=(await propertyUpdate.text()).slice(0,300);
+        return send(res,502,JSON.stringify({error:`The verified address could not be saved, so no paid estimate was requested: ${detail}`}));
+      }
       const market = await pmiGet("/str/market", { outcode, bedrooms:String(property.bedrooms), include:"summary,historical,grade" });
       const estimate = await pmiPost("/valuations/str-estimate", {
         uprn:String(match.uprn), bedrooms:Number(property.bedrooms),
