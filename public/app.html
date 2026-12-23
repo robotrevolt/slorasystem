@@ -369,25 +369,35 @@ $("saveMarketAddress").addEventListener("click",async()=>{
 
 let currentUserId=null;
 const money=value=>"£"+Number(value).toLocaleString("en-GB",{maximumFractionDigits:0});
-$("propertyList").addEventListener("click",event=>{
+$("propertyList").addEventListener("click",async event=>{
  const button=event.target.closest("[data-analyse-property]");
  if(!button)return;
  selectedAnalysisProperty=button.dataset.analyseProperty;
  $("marketResults").classList.add("hidden");
- const propertyRow=button.closest(".property-row");
- const savedAddress=propertyRow.querySelector("strong")?.textContent||"";
- $("marketAddress").value=savedAddress;
- const meta=propertyRow.querySelector(".property-meta")?.textContent||"";
- const postcodeMatch=meta.match(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i);
- $("marketPostcode").value=postcodeMatch?postcodeMatch[0].toUpperCase():"";
- $("marketArea").value="";
- status("marketStatus","Check or complete the property's full address and postcode before matching.");
  const title=button.closest(".property-row").querySelector("strong").textContent;
  $("analystTitle").textContent="Assessment: "+title;
  $("analystSection").classList.remove("hidden");
  $("analystResults").classList.add("hidden");
  status("analystStatus","Enter researched assumptions below. The listing rent is included automatically.");
  $("analystSection").scrollIntoView({behavior:"smooth",block:"start"});
+ // Hydrate the analyst from the actual workspace record. Never rely on
+ // display-card text or placeholder values for the address sent to PMI.
+ $("marketAddress").value="";
+ $("marketArea").value="";
+ $("marketPostcode").value="";
+ status("marketStatus","Loading saved property details…");
+ try{
+  const {data:property,error}=await supabase.from("properties")
+   .select("id,address,area,postcode,bedrooms,property_type")
+   .eq("id",selectedAnalysisProperty).eq("workspace_id",activeWorkspaceId).single();
+  if(error)throw error;
+  $("marketAddress").value=property.address||"";
+  $("marketArea").value=property.area||"";
+  $("marketPostcode").value=property.postcode||"";
+  status("marketStatus",property.postcode
+   ?"Address details loaded. LoraLocating can now search PMI automatically."
+   :"Address loaded. LoraLocating will attempt automatic address resolution; no paid estimate is requested until a property is identified.");
+ }catch(error){status("marketStatus",error.message||"Could not load the saved property address.",true)}
 });
 $("runAnalysis").addEventListener("click",async()=>{
  if(!selectedAnalysisProperty||!activeWorkspaceId)return;
