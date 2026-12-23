@@ -77,6 +77,12 @@ async function showSession(session){
  await loadWorkspaces();
 }
 let activeWorkspaceId=null;
+function safeHttpUrl(value){
+ try{
+  const parsed=new URL(value);
+  return parsed.protocol==="https:"||parsed.protocol==="http:" ? parsed.href : null;
+ }catch{return null}
+}
 async function loadWorkspaces(){
  status("workspaceStatus","Loading your workspaces…");
  const {data,error}=await supabase.from("workspaces").select("id,name,created_at").order("created_at",{ascending:true});
@@ -105,20 +111,24 @@ async function loadProperties(){
  if(error){status("propertyStatus",error.message,true);return}
  const list=$("propertyList");list.replaceChildren();
  if(!data.length){list.textContent="No properties saved yet.";status("propertyStatus","");return}
- for(const p of data){const card=document.createElement("article");card.className="property-row";const top=document.createElement("div");top.className="property-top";const title=document.createElement("strong");title.textContent=p.address||"Untitled property";const tag=document.createElement("span");tag.className="tag";tag.textContent=(p.permission_status||"unknown").replace("_"," ");top.append(title,tag);const meta=document.createElement("div");meta.className="property-meta";const rent=p.monthly_rent==null?"Rent not set":"£"+Number(p.monthly_rent).toLocaleString("en-GB")+"/month";meta.textContent=[p.area,p.postcode,p.bedrooms==null?null:p.bedrooms+" bed",rent].filter(Boolean).join(" · ");const link=document.createElement("a");link.href=p.source_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open original listing";link.style.color="var(--gold)";link.style.fontSize="13px";card.append(top,meta,link);list.append(card)}
+ for(const p of data){const card=document.createElement("article");card.className="property-row";const top=document.createElement("div");top.className="property-top";const title=document.createElement("strong");title.textContent=p.address||"Untitled property";const tag=document.createElement("span");tag.className="tag";tag.textContent=(p.permission_status||"unknown").replace("_"," ");top.append(title,tag);const meta=document.createElement("div");meta.className="property-meta";const rent=p.monthly_rent==null?"Rent not set":"£"+Number(p.monthly_rent).toLocaleString("en-GB")+"/month";meta.textContent=[p.area,p.postcode,p.bedrooms==null?null:p.bedrooms+" bed",rent].filter(Boolean).join(" · ");const safeUrl=safeHttpUrl(p.source_url);if(safeUrl){const link=document.createElement("a");link.href=safeUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open original listing";link.style.color="var(--gold)";link.style.fontSize="13px";card.append(top,meta,link)}else{const invalid=document.createElement("div");invalid.className="property-meta";invalid.textContent="Original listing link is invalid or unsupported.";card.append(top,meta,invalid)}list.append(card)}
  status("propertyStatus",data.length+" saved propert"+(data.length===1?"y":"ies")+" loaded.");
 }
 $("propertyForm").addEventListener("submit",async(event)=>{
  event.preventDefault();if(!activeWorkspaceId)return;const button=$("saveProperty");button.disabled=true;status("propertyStatus","Saving property…");
  const rawBeds=$("propertyBeds").value;const rawPostcode=$("propertyPostcode").value.trim();
- const record={workspace_id:activeWorkspaceId,source_name:"Manual entry",source_url:$("propertyUrl").value.trim(),image_urls:[],address:$("propertyAddress").value.trim(),area:$("propertyArea").value.trim()||null,postcode:rawPostcode?rawPostcode.toUpperCase():null,property_type:$("propertyType").value,bedrooms:rawBeds===""?null:Number(rawBeds),monthly_rent:Number($("propertyRent").value),description:$("propertyDescription").value.trim()||null,permission_status:$("permissionStatus").value,pipeline_stage:"discovered",listing_status:"active"};
+ const sourceUrl=safeHttpUrl($("propertyUrl").value.trim());
+ if(!sourceUrl){status("propertyStatus","Enter a valid listing link beginning with http:// or https://.",true);button.disabled=false;return}
+ const rent=Number($("propertyRent").value);
+ if(!Number.isFinite(rent)||rent<=0){status("propertyStatus","Enter a monthly rent greater than £0.",true);button.disabled=false;return}
+ const record={workspace_id:activeWorkspaceId,source_name:"Manual entry",source_url:sourceUrl,image_urls:[],address:$("propertyAddress").value.trim(),area:$("propertyArea").value.trim()||null,postcode:rawPostcode?rawPostcode.toUpperCase():null,property_type:$("propertyType").value,bedrooms:rawBeds===""?null:Number(rawBeds),monthly_rent:rent,description:$("propertyDescription").value.trim()||null,permission_status:$("permissionStatus").value,pipeline_stage:"discovered",listing_status:"active"};
  try{const {error}=await supabase.from("properties").insert(record);if(error)throw error;$("propertyForm").reset();$("propertyType").value="apartment";$("permissionStatus").value="unconfirmed";status("propertyStatus","Property saved.");await loadProperties()}catch(error){status("propertyStatus",error.message,true)}finally{button.disabled=false}
 });
 $("refreshProperties").addEventListener("click",()=>void loadProperties());
 $("signOut").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut();if(error)status("workspaceStatus",error.message,true)});
 if(supabase){
  const {data:{session}}=await supabase.auth.getSession();await showSession(session);
- supabase.auth.onAuthStateChange((_event,session)=>{void showSession(session)});
+ supabase.auth.onAuthStateChange((_event,session)=>{queueMicrotask(()=>{void showSession(session)})});
 }
 </script>
 </body></html>
