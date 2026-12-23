@@ -40,12 +40,12 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
 </section>
 <section class="panel workspace hidden" id="workspacePanel">
 <div class="workspace-head"><div><div class="eyebrow">Your workspace</div><h2 id="welcome">Welcome</h2><p class="muted" id="accountEmail"></p></div><button class="secondary" id="signOut" type="button">Sign out</button></div>
-<div id="workspaceList"></div>
+<div id="workspaceList"><label for="workspaceSelect">Choose workspace</label><select id="workspaceSelect" aria-label="Choose workspace"></select></div>
 <div class="section hidden" id="propertySection"><div class="eyebrow">Sourcing workspace</div><h2>Capture a property</h2><p class="muted">Add a listing manually and keep its source link and permission status attached.</p><form id="propertyForm"><div class="form-grid"><div class="full"><label for="propertyAddress">Address or listing title</label><input id="propertyAddress" required maxlength="240" placeholder="e.g. 2-bed apartment, Deansgate"></div><div><label for="propertyArea">Area</label><input id="propertyArea" maxlength="120" placeholder="Manchester city centre"></div><div><label for="propertyPostcode">Postcode</label><input id="propertyPostcode" maxlength="12" placeholder="M1 1AA"></div><div><label for="propertyRent">Monthly rent (£)</label><input id="propertyRent" type="number" min="0" step="0.01" required placeholder="1200"></div><div><label for="propertyBeds">Bedrooms</label><input id="propertyBeds" type="number" min="0" max="20" step="1" placeholder="2"></div><div><label for="propertyType">Property type</label><select id="propertyType"><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="other">Other</option></select></div><div><label for="permissionStatus">Short-let permission</label><select id="permissionStatus"><option value="unconfirmed">Not confirmed (including verbal indication only)</option><option value="advertised">Advertised as short-let</option><option value="confirmed">Written permission confirmed</option><option value="refused">Refused</option></select></div><div class="full"><label for="propertyUrl">Original listing URL</label><input id="propertyUrl" type="url" required placeholder="https://…"></div><div class="full"><label for="propertyDescription">Notes</label><input id="propertyDescription" maxlength="2000" placeholder="Agent details, condition, restrictions…"></div></div><button class="primary" id="saveProperty" type="submit">Save property</button></form><div class="status" id="propertyStatus" role="status" aria-live="polite"></div><div class="section"><div class="workspace-head"><h2>Saved properties</h2><button class="secondary" id="refreshProperties" type="button">Refresh</button></div><div class="property-list" id="propertyList"></div></div></div>
 <div id="createArea" class="hidden"><label for="workspaceName">Workspace name</label><input id="workspaceName" maxlength="80" value="LoraLocating"><button class="primary" id="createWorkspace" type="button">Create workspace</button></div>
 <div class="status" id="workspaceStatus" role="status" aria-live="polite"></div>
 <div class="cards"><div class="tile"><strong>Property Finder</strong><small>Source and organise opportunities</small></div><div class="tile"><strong>AI Property Analyst</strong><small>Assess suitability and risk</small></div><div class="tile"><strong>Financial Calculator</strong><small>Model costs, revenue and returns</small></div><div class="tile"><strong>Saved Properties</strong><small>Keep a shortlist in one place</small></div></div>
-<p class="note">This is the first workspace foundation. Property sourcing, analysis and saving are not connected yet.</p>
+<p class="note">This is the first workspace foundation. Manual property capture and saved-property viewing are available; automated sourcing, AI analysis and financial modelling are still to come.</p>
 </section>
 </main>
 <script type="module">
@@ -81,11 +81,13 @@ async function loadWorkspaces(){
  status("workspaceStatus","Loading your workspaces…");
  const {data,error}=await supabase.from("workspaces").select("id,name,created_at").order("created_at",{ascending:true});
  if(error){status("workspaceStatus",error.message,true);return}
- const list=$("workspaceList");list.replaceChildren();
+ const select=$("workspaceSelect");select.replaceChildren();
  if(!data.length){$("createArea").classList.remove("hidden");$("propertySection").classList.add("hidden");status("workspaceStatus","You don’t have a workspace yet. Create one to get started.");return}
- $("createArea").classList.add("hidden");activeWorkspaceId=data[0].id;$("propertySection").classList.remove("hidden");
- for(const item of data){const card=document.createElement("div");card.className="tile";const name=document.createElement("strong");name.textContent=item.name;const desc=document.createElement("small");desc.textContent="Shared private workspace";card.append(name,desc);list.append(card)}
- status("workspaceStatus",data.length>1?"Workspace access confirmed. Using the first workspace listed.":"Workspace access confirmed.");
+ $("createArea").classList.add("hidden");
+ for(const item of data){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;select.append(option)}
+ if(activeWorkspaceId && data.some(item=>item.id===activeWorkspaceId)){select.value=activeWorkspaceId}else{activeWorkspaceId=data[0].id;select.value=activeWorkspaceId}
+ $("propertySection").classList.remove("hidden");
+ status("workspaceStatus",data.length>1?"Workspace access confirmed. Choose which workspace to use.":"Workspace access confirmed.");
  await loadProperties();
 }
 $("createWorkspace").addEventListener("click",async()=>{
@@ -96,6 +98,7 @@ $("createWorkspace").addEventListener("click",async()=>{
   await loadWorkspaces();
  }catch(error){status("workspaceStatus",error.message,true)}finally{button.disabled=false}
 });
+$("workspaceSelect").addEventListener("change",async()=>{activeWorkspaceId=$("workspaceSelect").value;await loadProperties()});
 async function loadProperties(){
  if(!activeWorkspaceId)return;status("propertyStatus","Loading saved properties…");
  const {data,error}=await supabase.from("properties").select("id,address,area,postcode,property_type,bedrooms,monthly_rent,source_url,permission_status,pipeline_stage,listing_status,created_at").eq("workspace_id",activeWorkspaceId).order("created_at",{ascending:false}).limit(100);
