@@ -403,7 +403,7 @@ async function loadAnalysisHistory(propertyId){
 function metricLine(label,value){const row=document.createElement("div");row.className="property-meta";row.textContent=label+": "+value;return row}
 function renderMarketResearch(data){
  const root=$("marketResults");root.replaceChildren();
- const market=data.market||{},summary=market.summary||{},estimate=data.estimate||{},monthly=estimate.projected_monthly||{},annual=estimate.projected_annual||{},grade=market.grade||{};
+ const market=data.market||{},summary=market.summary||{},estimate=data.estimate||{},monthly=estimate.projected_monthly||{},annual=estimate.projected_annual||{},grade=market.grade||{},comp=estimate.comps||{};
  const section=document.createElement("div");section.className="section";
  const title=document.createElement("h3");title.textContent="Property-level projection · "+data.provider;section.append(title);
  section.append(metricLine("Resolved address",data.resolvedAddress||"Not supplied"));
@@ -412,14 +412,45 @@ function renderMarketResearch(data){
  section.append(metricLine("Projected occupancy",Number(monthly.occupancy_pct??0).toFixed(1)+"%"));
  section.append(metricLine("Projected monthly revenue",money(monthly.revenue_pcm??0)));
  section.append(metricLine("Provider confidence",estimate.confidence||"Not supplied"));
- const comp=estimate.comps||{};section.append(metricLine("Comparable sample",String(comp.listings_sampled??"Not disclosed")+(comp.radius_m?" within "+comp.radius_m+"m":"")));
+ section.append(metricLine("Comparable sample",String(comp.listings_sampled??"Not disclosed")+(comp.radius_m?" within "+comp.radius_m+"m":"")));
+ if(comp.similarity_weight_avg!=null)section.append(metricLine("Average comparable similarity",Math.round(Number(comp.similarity_weight_avg)*100)+"%"));
  const marketTitle=document.createElement("h3");marketTitle.textContent="Area market benchmark · "+(market.location||data.outcode);section.append(marketTitle);
  section.append(metricLine("Area ADR",money(summary.adr??0)));
  section.append(metricLine("Area occupancy",Number(summary.occupancy_pct??0).toFixed(1)+"%"));
  section.append(metricLine("Area RevPAR",money(summary.revpar??0)));
  section.append(metricLine("Active listings",String(summary.active_listings??"Not supplied")));
  section.append(metricLine("Market grade",grade.letter?grade.letter+" ("+grade.score_0_100+"/100)":"Not supplied"));
- const caveat=document.createElement("p");caveat.className="note";caveat.textContent="Provider model output, not guaranteed achievable revenue. It does not establish landlord permission, building consent, legal compliance or actual bookings. Check the comparable sample, property details, operating costs and seasonal breakdown before using these figures in the financial scenarios.";section.append(caveat);
+ const addBreakdown=(heading,rows,fields)=>{
+  if(!Array.isArray(rows)||!rows.length)return;
+  const h=document.createElement("h3");h.textContent=heading;section.append(h);
+  for(const item of rows.slice(0,8)){
+   const values=fields.filter(([key])=>item[key]!=null).map(([key,label,format])=>label+": "+(format==="money"?money(item[key]):format==="percent"?Number(item[key]).toFixed(1)+"%":String(item[key])));
+   const line=document.createElement("div");line.className="property-meta";line.textContent=values.join(" · ");section.append(line);
+  }
+ };
+ addBreakdown("Short-let performance by bedroom count",market.by_bedrooms,[["bedrooms","Bedrooms"],["listings","Listings"],["adr","ADR","money"],["occupancy_pct","Occupancy","percent"],["revenue_pcm","Revenue / month","money"]]);
+ addBreakdown("Supply by listing type",market.by_listing_type,[["listing_type","Listing type"],["listings","Listings"],["adr","ADR","money"],["occupancy_pct","Occupancy","percent"]]);
+ const supply=market.supply||{};
+ if(Object.keys(supply).length){const h=document.createElement("h3");h.textContent="Supply signals";section.append(h);for(const [key,label] of [["yoy_growth_pct","Year-on-year supply growth"],["new_listings_30d","New listings in 30 days"],["blocked_listings","Blocked listings"]])if(supply[key]!=null)section.append(metricLine(label,key==="yoy_growth_pct"?Number(supply[key]).toFixed(1)+"%":String(supply[key])));}
+ const demand=market.demand||{};
+ if(Object.keys(demand).length){const h=document.createElement("h3");h.textContent="Demand signals";section.append(h);for(const [key,label] of [["booked_nights_30d","Booked nights (30 days)"],["available_nights_30d","Available nights (30 days)"],["lead_time_avg_days","Average booking lead time"],["length_of_stay_avg","Average length of stay"]])if(demand[key]!=null)section.append(metricLine(label,String(demand[key])));}
+ addBreakdown("Recent monthly market trend",Array.isArray(market.historical)?market.historical.slice(-6):[],[["month","Month"],["adr","ADR","money"],["occupancy_pct","Occupancy","percent"],["revenue_pcm","Revenue / month","money"],["yoy_revenue_change","YoY revenue change","percent"]]);
+ const comps=Array.isArray(comp.comparables)?comp.comparables:[];
+ if(comps.length){
+  const h=document.createElement("h3");h.textContent="Underlying short-let comparables ("+comps.length+")";section.append(h);
+  const note=document.createElement("p");note.className="property-meta";note.textContent="These are the comparable listings used by the provider's property-level model, not verified available rentals or permission leads.";section.append(note);
+  const keys=Object.keys(comps[0]).filter(k=>!["description","amenities","photos","image","images"].includes(k)).slice(0,7);
+  const table=document.createElement("div");table.className="property-list";
+  for(const item of comps.slice(0,12)){
+   const row=document.createElement("article");row.className="property-row";
+   for(const key of keys){const value=item[key];if(value==null)continue;const line=document.createElement("div");line.className="property-meta";line.textContent=key.replaceAll("_"," ")+": "+(typeof value==="object"?JSON.stringify(value):String(value));row.append(line)}
+   table.append(row);
+  }
+  section.append(table);
+ }else{section.append(metricLine("Comparable detail","Provider supplied a sample count but no listing-level records in this response."));}
+ const monthlyBreakdown=Array.isArray(estimate.monthly_breakdown)?estimate.monthly_breakdown:[];
+ addBreakdown("Property projection seasonality",monthlyBreakdown,[["month","Month"],["adr","ADR","money"],["occupancy_pct","Occupancy","percent"],["revenue_pcm","Revenue / month","money"]]);
+ const caveat=document.createElement("p");caveat.className="note";caveat.textContent="Provider model output, not guaranteed achievable revenue. Comparable listings are statistical evidence, not proof of local availability or legal permission. It does not establish landlord permission, building consent, planning compliance, insurance suitability or actual bookings. Verify each assumption and include all operating costs before making a decision.";section.append(caveat);
  const retrieved=document.createElement("p");retrieved.className="note";retrieved.textContent="Source: Property Market Intel · Retrieved "+new Date(data.retrievedAt).toLocaleString("en-GB")+" · Estimated 54 API credits.";section.append(retrieved);
  root.append(section);root.classList.remove("hidden");
 }
