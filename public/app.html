@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171714">
+<title>LoraLocating — Private workspace</title>
+<style>
+:root{color-scheme:dark;--bg:#171714;--panel:#20201c;--line:#39382f;--text:#f2f0e8;--muted:#aaa79a;--gold:#c7a96b;--danger:#e39b91}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#343025 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;min-height:100vh}
+main{width:min(980px,calc(100% - 36px));margin:0 auto;padding:36px 0 70px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:0 0 22px}
+.brand{font-size:20px;letter-spacing:.04em;font-weight:650}.brand span{color:var(--gold)}
+.pill{font-size:12px;color:var(--gold);border:1px solid #695a3b;border-radius:30px;padding:5px 10px}
+.hero{padding:58px 0 28px}.eyebrow{color:var(--gold);font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:700}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.08;letter-spacing:-.04em;font-weight:550;margin:12px 0}
+.lead{max-width:620px;color:var(--muted);font-size:16px}
+.panel{background:linear-gradient(145deg,#25251f,#1e1e1a);border:1px solid var(--line);border-radius:16px;padding:26px;max-width:560px;box-shadow:0 18px 60px #0003}
+h2{font-size:19px;margin:0 0 8px}.muted{color:var(--muted)}label{display:block;font-size:13px;color:var(--muted);margin:18px 0 7px}
+input{width:100%;background:#141411;border:1px solid #4a493e;border-radius:9px;padding:13px 14px;color:var(--text);font:inherit}
+button{border:0;border-radius:9px;background:var(--gold);color:#1b1913;padding:12px 17px;font:700 14px inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}.primary{width:100%;margin-top:14px}.secondary{background:#333229;color:var(--text);border:1px solid #555143}
+.note{font-size:13px;color:var(--muted);margin:14px 0 0}.status{min-height:24px;margin-top:12px;font-size:13px;color:var(--gold)}.error{color:var(--danger)}
+.hidden{display:none!important}.workspace{max-width:760px}.workspace-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:22px}
+.tile{border:1px solid var(--line);background:#22221d;border-radius:12px;padding:18px}.tile strong{display:block;font-size:15px}.tile small{color:var(--muted)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media(max-width:600px){main{width:calc(100% - 28px);padding-top:22px}.hero{padding-top:42px}.panel{padding:20px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">LORA<span>LOCATING</span></div><div class="pill">PRIVATE INVESTMENT WORKSPACE</div></header>
+<section class="hero"><div class="eyebrow">Property sourcing intelligence</div><h1>Find the right property.<br><span style="color:var(--gold)">Make the numbers work.</span></h1><p class="lead">A private workspace for sourcing, assessing and managing rental-arbitrage opportunities across Greater Manchester.</p></section>
+<section class="panel" id="authPanel">
+<h2>Sign in to LoraLocating</h2><p class="muted">Enter your email and we’ll send you a secure sign-in link. No password needed.</p>
+<form id="loginForm"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com"><button class="primary" id="sendLink" type="submit">Send sign-in link</button></form>
+<p class="note">Use an email address you can access. The link will return you to this workspace.</p><div class="status" id="authStatus" role="status" aria-live="polite"></div>
+</section>
+<section class="panel workspace hidden" id="workspacePanel">
+<div class="workspace-head"><div><div class="eyebrow">Your workspace</div><h2 id="welcome">Welcome</h2><p class="muted" id="accountEmail"></p></div><button class="secondary" id="signOut" type="button">Sign out</button></div>
+<div id="workspaceList"></div>
+<div id="createArea" class="hidden"><label for="workspaceName">Workspace name</label><input id="workspaceName" maxlength="80" value="LoraLocating"><button class="primary" id="createWorkspace" type="button">Create workspace</button></div>
+<div class="status" id="workspaceStatus" role="status" aria-live="polite"></div>
+<div class="cards"><div class="tile"><strong>Property Finder</strong><small>Source and organise opportunities</small></div><div class="tile"><strong>AI Property Analyst</strong><small>Assess suitability and risk</small></div><div class="tile"><strong>Financial Calculator</strong><small>Model costs, revenue and returns</small></div><div class="tile"><strong>Saved Properties</strong><small>Keep a shortlist in one place</small></div></div>
+<p class="note">This is the first workspace foundation. Property sourcing, analysis and saving are not connected yet.</p>
+</section>
+</main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const $ = (id) => document.getElementById(id);
+const authPanel=$("authPanel"), workspacePanel=$("workspacePanel");
+function status(id,message,isError=false){const el=$(id);el.textContent=message;el.classList.toggle("error",isError)}
+let supabase=null;
+try{
+ const response=await fetch("/api/config",{cache:"no-store"});
+ const config=await response.json();
+ if(!config.supabaseConfigured) throw new Error("Supabase is not configured on the server yet.");
+ supabase=createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+}catch(error){$("sendLink").disabled=true;status("authStatus",error.message,true)}
+$("loginForm").addEventListener("submit",async(event)=>{
+ event.preventDefault();if(!supabase)return;
+ const button=$("sendLink");button.disabled=true;status("authStatus","Sending your secure sign-in link…");
+ try{
+  const {error}=await supabase.auth.signInWithOtp({email:$("email").value.trim(),options:{emailRedirectTo:location.origin+"/app"}});
+  if(error)throw error;
+  status("authStatus","Check your inbox. Open the link on this device to sign in.");
+ }catch(error){status("authStatus",error.message,true)}finally{button.disabled=false}
+});
+async function showSession(session){
+ if(!session){authPanel.classList.remove("hidden");workspacePanel.classList.add("hidden");return}
+ authPanel.classList.add("hidden");workspacePanel.classList.remove("hidden");
+ $("accountEmail").textContent=session.user.email||"Signed in";
+ $("welcome").textContent="Your LoraLocating workspace";
+ await loadWorkspaces();
+}
+async function loadWorkspaces(){
+ status("workspaceStatus","Loading your workspaces…");
+ const {data,error}=await supabase.from("workspaces").select("id,name,created_at").order("created_at",{ascending:true});
+ if(error){status("workspaceStatus",error.message,true);return}
+ const list=$("workspaceList");list.replaceChildren();
+ if(!data.length){$("createArea").classList.remove("hidden");status("workspaceStatus","You don’t have a workspace yet. Create one to get started.");return}
+ $("createArea").classList.add("hidden");
+ for(const item of data){const card=document.createElement("div");card.className="tile";const name=document.createElement("strong");name.textContent=item.name;const desc=document.createElement("small");desc.textContent="Shared private workspace";card.append(name,desc);list.append(card)}
+ status("workspaceStatus","Workspace access confirmed.");
+}
+$("createWorkspace").addEventListener("click",async()=>{
+ const button=$("createWorkspace");button.disabled=true;status("workspaceStatus","Creating your workspace…");
+ try{
+  const {error}=await supabase.rpc("create_workspace",{workspace_name:$("workspaceName").value.trim()});
+  if(error)throw error;
+  await loadWorkspaces();
+ }catch(error){status("workspaceStatus",error.message,true)}finally{button.disabled=false}
+});
+$("signOut").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut();if(error)status("workspaceStatus",error.message,true)});
+if(supabase){
+ const {data:{session}}=await supabase.auth.getSession();await showSession(session);
+ supabase.auth.onAuthStateChange((_event,session)=>{void showSession(session)});
+}
+</script>
+</body></html>
