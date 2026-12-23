@@ -328,6 +328,64 @@ async function handleApi(
     );
   }
 
+  if (path === "/api/saved-search") {
+    const token = (req.headers.authorization ?? "").replace(/^Bearer\\s+/i, "").trim();
+    const workspaceId = String(body.workspaceId ?? "");
+    const searchId = String(body.searchId ?? "");
+    if (!token || !workspaceId || !searchId) return send(res, 400, JSON.stringify({ error: "Missing sign-in or search details." }));
+    const supabaseUrl = process.env.SUPABASE_URL ?? "";
+    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? "";
+    if (!supabaseUrl || !publishableKey) return send(res, 503, JSON.stringify({ error: "Workspace authentication is not configured." }));
+    const headers = { apikey: publishableKey, Authorization: `Bearer ${token}` };
+    const authResponse = await fetch(`${supabaseUrl}/auth/v1/user`, { headers });
+    if (!authResponse.ok) return send(res, 401, JSON.stringify({ error: "Your sign-in has expired. Please sign in again." }));
+    const user = await authResponse.json() as { id?: string };
+    if (!user.id) return send(res, 401, JSON.stringify({ error: "Could not verify your sign-in." }));
+    const memberUrl = new URL(`${supabaseUrl}/rest/v1/workspace_members`);
+    memberUrl.search = new URLSearchParams({ select: "workspace_id", workspace_id: `eq.${workspaceId}`, user_id: `eq.${user.id}`, limit: "1" }).toString();
+    const memberResponse = await fetch(memberUrl, { headers: { ...headers, Accept: "application/json" } });
+    if (!memberResponse.ok) return send(res, 403, JSON.stringify({ error: "Could not verify workspace access." }));
+    const members = await memberResponse.json() as Array<{ workspace_id: string }>;
+    if (!members.length) return send(res, 403, JSON.stringify({ error: "You do not have access to this workspace." }));
+    const searchUrl = new URL(`${supabaseUrl}/rest/v1/saved_searches`);
+    searchUrl.search = new URLSearchParams({ select: "id,name,locations,min_beds,max_beds,min_rent,max_rent,property_types,enabled", id: `eq.${searchId}`, workspace_id: `eq.${workspaceId}`, limit: "1" }).toString();
+    const searchResponse = await fetch(searchUrl, { headers: { ...headers, Accept: "application/json" } });
+    if (!searchResponse.ok) return send(res, 502, JSON.stringify({ error: "Could not load the saved search." }));
+    const searches = await searchResponse.json() as Array<{ id:string; name:string; locations:string[]; min_beds:number|null; max_beds:number|null; min_rent:number|null; max_rent:number|null; property_types:string[]|null; enabled:boolean }>;
+    const saved = searches[0];
+    if (!saved) return send(res, 404, JSON.stringify({ error: "Saved search not found in this workspace." }));
+    if (!saved.enabled) return send(res, 409, JSON.stringify({ error: "This saved search is paused. Enable it before running." }));
+    const locations = (saved.locations ?? []).slice(0, 5);
+    if (!locations.length) return send(res, 400, JSON.stringify({ error: "Add at least one area to this saved search." }));
+    const collected: ReturnType<typeof searchRow>[] = [];
+    const sources: Array<{ location:string; portals:unknown }> = [];
+    for (const query of locations) {
+      const location = await resolvePortalLocation(ctx.adapters, ctx.enrichment, query);
+      if (!location) { sources.push({ location: query, portals: "Location not recognised" }); continue; }
+      const usable = ctx.adapters.filter((a) => location.portalRefs[a.id]);
+      const result = await federatedSearch(usable, ctx.enrichment, {
+        transactionType: "rent", rentPeriod: "pcm",
+        minPrice: saved.min_rent ?? undefined, maxPrice: saved.max_rent ?? undefined,
+        minBedrooms: saved.min_beds ?? undefined, maxBedrooms: saved.max_beds ?? undefined,
+      }, location, { maxPerPortal: 25, enrichTop: 0 });
+      sources.push({ location: query, portals: result.sources });
+      for (const item of result.results) {
+        const row = searchRow(item);
+        const key = row.url;
+        if (!collected.some((existing) => existing.url === key)) collected.push(row);
+      }
+    }
+    const allowedTypes = (saved.property_types ?? []).map((v) => v.toLowerCase());
+    const filtered = collected.filter((row) => {
+      if (row.rentPeriod && row.rentPeriod !== "pcm") return false;
+      if (row.bedrooms != null && saved.min_beds != null && row.bedrooms < saved.min_beds) return false;
+      if (row.bedrooms != null && saved.max_beds != null && row.bedrooms > saved.max_beds) return false;
+      if (allowedTypes.length && !allowedTypes.some((v) => v === "apartment" ? row.kind === "flat" : v === "house" ? ["terraced","semi-detached","detached","bungalow"].includes(row.kind ?? "") : v === (row.kind ?? ""))) return false;
+      return true;
+    }).sort((a,b) => a.price-b.price).slice(0,100);
+    return send(res, 200, JSON.stringify({ status: "ok", searchName: saved.name, locations, count: filtered.length, results: filtered, sources }));
+  }
+
   if (path === "/api/intelligence") {
     const address = body.address ? String(body.address) : undefined;
     const postcode =
