@@ -148,7 +148,7 @@ $("createWorkspace").addEventListener("click",async()=>{
   await loadWorkspaces();
  }catch(error){status("workspaceStatus",error.message,true)}finally{button.disabled=false}
 });
-$("workspaceSelect").addEventListener("change",async()=>{activeWorkspaceId=$("workspaceSelect").value;rememberWorkspace(activeWorkspaceId);await loadProperties()});
+$("workspaceSelect").addEventListener("change",async()=>{activeWorkspaceId=$("workspaceSelect").value;rememberWorkspace(activeWorkspaceId);await loadProperties();await loadSavedSearches()});
 async function loadSavedSearches(){
  if(!activeWorkspaceId)return;
  status("savedSearchStatus","Loading saved searches…");
