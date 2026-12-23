@@ -42,6 +42,21 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
 <div class="workspace-head"><div><div class="eyebrow">Your workspace</div><h2 id="welcome">Welcome</h2><p class="muted" id="accountEmail"></p></div><button class="secondary" id="signOut" type="button">Sign out</button></div>
 <div id="workspaceList"><label for="workspaceSelect">Choose workspace</label><select id="workspaceSelect" aria-label="Choose workspace"></select><button class="secondary" id="showCreateWorkspace" type="button" style="margin:12px 0 0">Create another workspace</button></div>
 <div class="section hidden" id="propertySection"><div class="eyebrow">Sourcing workspace</div><h2>Capture a property</h2><p class="muted">Add a listing manually and keep its source link and permission status attached.</p><form id="propertyForm"><div class="form-grid"><div class="full"><label for="propertyAddress">Address or listing title</label><input id="propertyAddress" required maxlength="240" placeholder="e.g. 2-bed apartment, Deansgate"></div><div><label for="propertyArea">Area</label><input id="propertyArea" maxlength="120" placeholder="Manchester city centre"></div><div><label for="propertyPostcode">Postcode</label><input id="propertyPostcode" maxlength="12" placeholder="M1 1AA"></div><div><label for="propertyRent">Monthly rent (£)</label><input id="propertyRent" type="number" min="0" step="0.01" required placeholder="1200"></div><div><label for="propertyBeds">Bedrooms</label><input id="propertyBeds" type="number" min="0" max="20" step="1" placeholder="2"></div><div><label for="propertyType">Property type</label><select id="propertyType"><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="other">Other</option></select></div><div><label for="permissionStatus">Short-let permission</label><select id="permissionStatus"><option value="unconfirmed">Not confirmed (including verbal indication only)</option><option value="advertised">Advertised as short-let</option><option value="confirmed">Written permission confirmed</option><option value="refused">Refused</option></select></div><div class="full"><label for="propertyUrl">Original listing URL</label><input id="propertyUrl" type="url" required placeholder="https://…"></div><div class="full"><label for="propertyDescription">Notes</label><input id="propertyDescription" maxlength="2000" placeholder="Agent details, condition, restrictions…"></div></div><button class="primary" id="saveProperty" type="submit">Save property</button></form><div class="status" id="propertyStatus" role="status" aria-live="polite"></div><div class="section"><div class="workspace-head"><h2>Saved properties</h2><button class="secondary" id="refreshProperties" type="button">Refresh</button></div><div class="property-list" id="propertyList"></div></div></div>
+<div class="section hidden" id="savedSearchSection">
+<div class="eyebrow">Automated sourcing setup</div><h2>Saved searches</h2>
+<p class="muted">Save target areas and rental criteria. These are stored now; scheduled collection will be connected in a later release.</p>
+<form id="savedSearchForm"><div class="form-grid">
+<div><label for="searchName">Search name</label><input id="searchName" maxlength="100" required placeholder="e.g. Manchester 2-bed apartments"></div>
+<div><label for="searchLocations">Areas (comma separated)</label><input id="searchLocations" maxlength="500" required placeholder="Manchester city centre, Salford"></div>
+<div><label for="searchMinBeds">Minimum bedrooms</label><input id="searchMinBeds" type="number" min="0" max="20" step="1" value="1"></div>
+<div><label for="searchMaxBeds">Maximum bedrooms</label><input id="searchMaxBeds" type="number" min="0" max="20" step="1" value="3"></div>
+<div><label for="searchMinRent">Minimum monthly rent (£)</label><input id="searchMinRent" type="number" min="0" step="50" placeholder="0"></div>
+<div><label for="searchMaxRent">Maximum monthly rent (£)</label><input id="searchMaxRent" type="number" min="0" step="50" placeholder="1800"></div>
+<div><label for="searchTypes">Property types (comma separated)</label><input id="searchTypes" maxlength="200" value="apartment, house"></div>
+<div><label for="searchCadence">Planned search interval (hours)</label><input id="searchCadence" type="number" min="1" max="168" step="1" value="12"></div>
+</div><button class="primary" id="saveSearch" type="submit">Save search criteria</button></form>
+<div class="status" id="savedSearchStatus" role="status" aria-live="polite"></div><div id="savedSearchList" class="property-list"></div>
+</div>
 <div class="section hidden" id="analystSection">
 <div class="eyebrow">Property intelligence</div><h2 id="analystTitle">Property Analyst</h2>
 <p class="muted">Build a transparent first-pass rent-to-rent assessment. Enter your own assumptions; no market rates or occupancy figures are invented.</p>
@@ -120,6 +135,7 @@ async function loadWorkspaces(){
  $("propertySection").classList.remove("hidden");
  status("workspaceStatus",data.length>1?"Workspace access confirmed. Choose which workspace to use.":"Workspace access confirmed.");
  await loadProperties();
+ await loadSavedSearches();
 }
 $("showCreateWorkspace").addEventListener("click",()=>{$("createArea").classList.remove("hidden");$("workspaceName").focus();});
 $("createWorkspace").addEventListener("click",async()=>{
@@ -132,6 +148,46 @@ $("createWorkspace").addEventListener("click",async()=>{
  }catch(error){status("workspaceStatus",error.message,true)}finally{button.disabled=false}
 });
 $("workspaceSelect").addEventListener("change",async()=>{activeWorkspaceId=$("workspaceSelect").value;rememberWorkspace(activeWorkspaceId);await loadProperties()});
+async function loadSavedSearches(){
+ if(!activeWorkspaceId)return;
+ status("savedSearchStatus","Loading saved searches…");
+ const {data,error}=await supabase.from("saved_searches").select("id,name,locations,min_beds,max_beds,min_rent,max_rent,property_types,enabled,cadence_hours,updated_at").eq("workspace_id",activeWorkspaceId).order("updated_at",{ascending:false}).limit(50);
+ if(error){status("savedSearchStatus",error.message,true);return}
+ const list=$("savedSearchList");list.replaceChildren();
+ if(!data.length){status("savedSearchStatus","No saved searches yet.");return}
+ for(const search of data){
+  const card=document.createElement("article");card.className="property-row";
+  const top=document.createElement("div");top.className="property-top";
+  const title=document.createElement("strong");title.textContent=search.name;
+  const tag=document.createElement("span");tag.className="tag";tag.textContent=search.enabled?"Enabled":"Paused";top.append(title,tag);
+  const details=document.createElement("div");details.className="property-meta";
+  details.textContent=[(search.locations||[]).join(", "),search.min_beds==null?"Any beds":search.min_beds+"–"+(search.max_beds??"any")+" beds",search.min_rent==null&&search.max_rent==null?"Any rent":"£"+(search.min_rent??0)+"–£"+(search.max_rent??"any")+"/month",(search.property_types||[]).join(", "),"Every "+search.cadence_hours+" hours (planned)"].filter(Boolean).join(" · ");
+  const actions=document.createElement("div");actions.style.display="flex";actions.style.gap="8px";actions.style.marginTop="10px";
+  const toggle=document.createElement("button");toggle.type="button";toggle.className="secondary";toggle.textContent=search.enabled?"Pause search":"Enable search";toggle.dataset.toggleSearch=search.id;toggle.dataset.enabled=String(search.enabled);
+  const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Delete";remove.dataset.deleteSearch=search.id;
+  actions.append(toggle,remove);card.append(top,details,actions);list.append(card);
+ }
+ status("savedSearchStatus",data.length+" saved search"+(data.length===1?"":"es")+" loaded.");
+}
+$("savedSearchForm").addEventListener("submit",async(event)=>{
+ event.preventDefault();if(!activeWorkspaceId)return;
+ const button=$("saveSearch");button.disabled=true;status("savedSearchStatus","Saving search criteria…");
+ const n=id=>$ (id).value.trim()===""?null:Number($(id).value);
+ const minBeds=n("searchMinBeds"),maxBeds=n("searchMaxBeds"),minRent=n("searchMinRent"),maxRent=n("searchMaxRent");
+ if(minBeds!==null&&maxBeds!==null&&minBeds>maxBeds){status("savedSearchStatus","Minimum bedrooms cannot exceed maximum bedrooms.",true);button.disabled=false;return}
+ if(minRent!==null&&maxRent!==null&&minRent>maxRent){status("savedSearchStatus","Minimum rent cannot exceed maximum rent.",true);button.disabled=false;return}
+ const record={workspace_id:activeWorkspaceId,name:$("searchName").value.trim(),locations:$("searchLocations").value.split(",").map(x=>x.trim()).filter(Boolean),min_beds:minBeds,max_beds:maxBeds,min_rent:minRent,max_rent:maxRent,property_types:$("searchTypes").value.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean),enabled:true,cadence_hours:Number($("searchCadence").value),created_by:currentUserId};
+ try{const {error}=await supabase.from("saved_searches").insert(record);if(error)throw error;$("savedSearchForm").reset();$("searchMinBeds").value="1";$("searchMaxBeds").value="3";$("searchTypes").value="apartment, house";$("searchCadence").value="12";status("savedSearchStatus","Search criteria saved.");await loadSavedSearches()}catch(error){status("savedSearchStatus",error.message,true)}finally{button.disabled=false}
+});
+$("savedSearchList").addEventListener("click",async(event)=>{
+ const toggle=event.target.closest("[data-toggle-search]"),remove=event.target.closest("[data-delete-search]");
+ try{
+  if(toggle){const {error}=await supabase.from("saved_searches").update({enabled:toggle.dataset.enabled!=="true",updated_at:new Date().toISOString()}).eq("id",toggle.dataset.toggleSearch).eq("workspace_id",activeWorkspaceId);if(error)throw error}
+  else if(remove){const {error}=await supabase.from("saved_searches").delete().eq("id",remove.dataset.deleteSearch).eq("workspace_id",activeWorkspaceId);if(error)throw error}
+  else return;
+  await loadSavedSearches();
+ }catch(error){status("savedSearchStatus",error.message,true)}
+});
 async function loadProperties(){
  if(!activeWorkspaceId)return;status("propertyStatus","Loading saved properties…");
  const {data,error}=await supabase.from("properties").select("id,address,area,postcode,property_type,bedrooms,monthly_rent,source_url,permission_status,pipeline_stage,listing_status,created_at").eq("workspace_id",activeWorkspaceId).order("created_at",{ascending:false}).limit(100);
