@@ -27,6 +27,22 @@ button:disabled{opacity:.5;cursor:wait}.primary{width:100%;margin-top:14px}.seco
 .tile{border:1px solid var(--line);background:#22221d;border-radius:12px;padding:18px}.tile strong{display:block;font-size:15px}.tile small{color:var(--muted)}
 input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 @media(max-width:600px){main{width:calc(100% - 28px);padding-top:22px}.hero{padding-top:42px}.panel{padding:20px}}
+
+/* LoraLocating workspace refinements */
+.workspace{max-width:1040px}.workspace-head{align-items:flex-start}
+.section{scroll-margin-top:24px}
+.property-row{transition:border-color .16s ease,transform .16s ease}
+.property-row:hover{border-color:#716344;transform:translateY(-1px)}
+.panel.workspace{max-width:1040px;background:linear-gradient(145deg,#24241f,#1c1c18)}
+#outreachSection textarea{width:100%;min-height:130px;resize:vertical;background:#141411;border:1px solid #4a493e;border-radius:9px;padding:13px 14px;color:var(--text);font:inherit}
+#outreachSection select{width:100%;background:#141411;border:1px solid #4a493e;border-radius:9px;padding:13px 14px;color:var(--text);font:inherit}
+.outreach-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.outreach-grid .full{grid-column:1/-1}
+.permission-result{padding:14px;border:1px solid var(--line);border-radius:10px;background:#191914;margin-top:14px}
+.permission-result strong{display:block;margin-bottom:4px}
+.permission-positive{border-color:#47745a}.permission-negative{border-color:#8b514a}.permission-caution{border-color:#806b43}
+@media(max-width:640px){.outreach-grid{grid-template-columns:1fr}.outreach-grid .full{grid-column:auto}.workspace{max-width:none}}
+
 </style>
 </head>
 <body>
@@ -91,6 +107,35 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
 <div class="status" id="analystStatus" role="status" aria-live="polite"></div>
 <div id="analystResults" class="hidden"></div>
 </div>
+
+<div class="section hidden" id="outreachSection">
+ <div class="eyebrow">Landlord engagement</div><h2>Permission screening & email drafts</h2>
+ <p class="muted">Review advert wording, identify restrictions and prepare a tailored permission enquiry. This first release creates drafts only — it does not send emails or confirm legal permission.</p>
+ <div class="outreach-grid">
+  <div class="full"><label for="outreachProperty">Property</label><select id="outreachProperty"><option value="">Choose a saved property</option></select></div>
+  <div class="full"><label for="advertText">Listing description / relevant advert wording</label><textarea id="advertText" maxlength="10000" placeholder="Paste the advert description or the section mentioning subletting, Airbnb, short lets or tenancy restrictions."></textarea></div>
+  <div class="full"><button class="secondary" id="classifyAdvert" type="button">Screen advert wording</button></div>
+ </div>
+ <div id="permissionResult" class="permission-result hidden" role="status" aria-live="polite"></div>
+ <div class="section" style="margin-top:18px">
+  <h3>Prepare a landlord / agent enquiry</h3>
+  <p class="muted">Only prepare an enquiry when the advert does not explicitly prohibit the intended use. Verify the recipient is an appropriate business contact before sending externally.</p>
+  <div class="outreach-grid">
+   <div><label for="contactName">Agent / landlord contact name</label><input id="contactName" maxlength="120" placeholder="Name (optional)"></div>
+   <div><label for="contactEmail">Business email address</label><input id="contactEmail" type="email" maxlength="254" placeholder="agent@example.co.uk"></div>
+   <div class="full"><label for="outreachNotes">Additional context</label><textarea id="outreachNotes" maxlength="1500" placeholder="Optional: intended lease term, property questions, company details…"></textarea></div>
+  </div>
+  <button class="primary" id="generateOutreach" type="button">Generate permission enquiry draft</button>
+  <div class="status" id="outreachStatus" role="status" aria-live="polite"></div>
+  <div id="draftPanel" class="hidden">
+   <label for="draftSubject">Email subject</label><input id="draftSubject" readonly>
+   <label for="draftBody">Email draft</label><textarea id="draftBody" readonly style="min-height:280px"></textarea>
+   <button class="secondary" id="copyOutreach" type="button" style="margin-top:12px">Copy email draft</button>
+   <p class="note">Review and send manually through your email provider. Do not treat a reply, advert statement or verbal assurance as confirmed permission; obtain written consent covering the specific property and intended use, and check any superior lease or building restrictions.</p>
+  </div>
+ </div>
+</div>
+
 <div id="createArea" class="hidden"><label for="workspaceName">Workspace name</label><input id="workspaceName" maxlength="80" value="LoraLocating"><button class="primary" id="createWorkspace" type="button">Create workspace</button></div>
 <div class="status" id="workspaceStatus" role="status" aria-live="polite"></div>
 <div class="cards"><div class="tile"><strong>Property Finder</strong><small>Source and organise opportunities</small></div><div class="tile"><strong>AI Property Analyst</strong><small>Assess suitability and risk</small></div><div class="tile"><strong>Financial Calculator</strong><small>Model costs, revenue and returns</small></div><div class="tile"><strong>Saved Properties</strong><small>Keep a shortlist in one place</small></div></div>
@@ -144,7 +189,7 @@ async function loadWorkspaces(){
  const {data,error}=await supabase.from("workspaces").select("id,name,created_at").order("created_at",{ascending:true});
  if(error){status("workspaceStatus",error.message,true);return}
  const select=$("workspaceSelect");select.replaceChildren();
- if(!data.length){$("createArea").classList.remove("hidden");$("propertySection").classList.add("hidden");status("workspaceStatus","You don’t have a workspace yet. Create one to get started.");return}
+ if(!data.length){$("createArea").classList.remove("hidden");$("propertySection").classList.add("hidden");$("outreachSection").classList.add("hidden");status("workspaceStatus","You don’t have a workspace yet. Create one to get started.");return}
  $("createArea").classList.add("hidden");
  for(const item of data){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;select.append(option)}
  let preferredWorkspaceId=activeWorkspaceId;
@@ -249,7 +294,7 @@ async function loadProperties(){
  if(!activeWorkspaceId)return;status("propertyStatus","Loading and ranking saved properties…");
  const {data,error}=await supabase.from("properties").select("id,address,area,postcode,property_type,bedrooms,monthly_rent,source_url,permission_status,pipeline_stage,listing_status,created_at").eq("workspace_id",activeWorkspaceId).order("created_at",{ascending:false}).limit(100);
  if(error){status("propertyStatus",error.message,true);return}
- const list=$("propertyList");list.replaceChildren();
+ populateOutreachProperties(data);const list=$("propertyList");list.replaceChildren();
  if(!data.length){list.textContent="No properties saved yet.";status("propertyStatus","");return}
  const scored=data.map(p=>{
   let score=0;const reasons=[];const gaps=[];
@@ -443,6 +488,52 @@ $("runAnalysis").addEventListener("click",async()=>{
   $("analystResults").classList.remove("hidden");status("analystStatus","All three scenario assessments saved to this workspace.");
  }catch(error){status("analystStatus",error.message||"Could not save assessments.",true)}finally{button.disabled=false}
 });
+
+function classifyPermissionWording(text){
+ const value=String(text||"").toLowerCase().replace(/[’‘]/g,"'");
+ const negative=[/no\s+(?:airbnb|short[- ]?lets?|subletting|sub[- ]letting)/i,/not\s+permitted\s+to\s+(?:sublet|sub-let|use\s+for\s+short)/i,/subletting\s+(?:is\s+)?prohibited/i,/no\s+holiday\s+lets?/i,/must\s+not\s+be\s+used\s+for\s+short[- ]term/i];
+ const positive=[/airbnb\s+(?:is\s+)?(?:permitted|allowed|welcomed)/i,/short[- ](?:term|stay)\s+lets?\s+(?:are\s+)?(?:permitted|allowed)/i,/subletting\s+(?:is\s+)?(?:permitted|allowed)/i,/landlord\s+consent\s+to\s+subletting/i];
+ const conditional=[/subject\s+to\s+(?:landlord|owner|management|freeholder)\s+(?:approval|consent)/i,/with\s+(?:prior\s+)?written\s+consent/i,/permission\s+(?:may|can)\s+be\s+considered/i,/subletting\s+by\s+agreement/i,/negotiable/i];
+ if(negative.some(p=>p.test(value)))return {status:"prohibited",label:"Explicit restriction detected",detail:"The advert appears to prohibit subletting, Airbnb or short-term use. Do not send a routine permission enquiry or treat this as a viable lead without clarification that the restriction has changed.",className:"permission-negative",blocked:true};
+ if(positive.some(p=>p.test(value)))return {status:"advertised",label:"Positive wording detected — not verified",detail:"The advert appears to indicate that the use may be allowed. Obtain written confirmation for this exact property, including any conditions and building/freeholder restrictions.",className:"permission-positive",blocked:false};
+ if(conditional.some(p=>p.test(value)))return {status:"conditional",label:"Consent / negotiation wording detected",detail:"The advert suggests permission may be possible but conditional. Ask who must approve it, what conditions apply and whether approval can be documented in the tenancy agreement.",className:"permission-caution",blocked:false};
+ return {status:"not_mentioned",label:"No clear permission statement found",detail:"No reliable permission statement was detected. Ask directly for written consent before proceeding. Absence of a restriction is not permission.",className:"permission-caution",blocked:false};
+}
+let latestPermissionScreen=null;
+function populateOutreachProperties(rows){
+ const select=$("outreachProperty");const previous=select.value;select.replaceChildren();
+ const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Choose a saved property";select.append(placeholder);
+ for(const p of rows){const option=document.createElement("option");option.value=p.id;option.textContent=(p.address||"Property")+(p.postcode?" · "+p.postcode:"");option.dataset.address=p.address||"";option.dataset.url=p.source_url||"";select.append(option)}
+ if(rows.some(p=>p.id===previous))select.value=previous;
+}
+$("classifyAdvert").addEventListener("click",()=>{
+ const text=$("advertText").value.trim();
+ if(!text){status("outreachStatus","Paste the advert description or relevant wording first.",true);return}
+ latestPermissionScreen=classifyPermissionWording(text);
+ const box=$("permissionResult");box.className="permission-result "+latestPermissionScreen.className;
+ const title=document.createElement("strong");title.textContent=latestPermissionScreen.label;
+ const detail=document.createElement("p");detail.className="muted";detail.textContent=latestPermissionScreen.detail;
+ box.replaceChildren(title,detail);box.classList.remove("hidden");
+ status("outreachStatus","Screening complete. This is a keyword-based aid, not legal interpretation.");
+});
+$("generateOutreach").addEventListener("click",()=>{
+ const selected=$("outreachProperty").selectedOptions[0],contact=$("contactName").value.trim(),email=$("contactEmail").value.trim(),notes=$("outreachNotes").value.trim();
+ if(!selected||!selected.value){status("outreachStatus","Choose a saved property first.",true);return}
+ if(!email||!$("contactEmail").validity.valid){status("outreachStatus","Enter a valid recipient email address.",true);return}
+ if(!latestPermissionScreen){status("outreachStatus","Screen the advert wording before generating an enquiry.",true);return}
+ if(latestPermissionScreen.blocked){status("outreachStatus","Draft blocked: the advert explicitly indicates that the intended use is prohibited. Resolve the contradiction before contacting the agent.",true);return}
+ const address=selected.dataset.address||selected.textContent;
+ const greeting=contact?"Hello "+contact+",":"Hello,";
+ const subject="Enquiry about "+address+" — permitted short-term letting";
+ const body=[greeting,"","I’m enquiring about the rental property at "+address+". I’m interested in taking a tenancy and would like to clarify the permitted use before progressing.","","Would the landlord (and, where applicable, the freeholder or building management) consider granting explicit written permission for professionally managed short-term accommodation / serviced accommodation, including bookings through platforms such as Airbnb? I would only proceed if the arrangement is expressly authorised and documented in writing.","","Could you please confirm:","1. Whether this use is permitted for this specific property;","2. Whether the landlord, freeholder, mortgage provider or building management has any restrictions or approval requirements;","3. Whether any additional rent, deposit, insurance or tenancy conditions would apply;","4. Whether the permission can be recorded in the tenancy agreement or a signed written addendum.","",notes?"Additional context: "+notes:"","I appreciate that ordinary residential letting and short-term accommodation are different uses. I’m happy to provide further information about the proposed operation and management arrangements.","","Kind regards","[Your name]"].filter(Boolean).join("\n");
+ $("draftSubject").value=subject;$("draftBody").value=body;$("draftPanel").classList.remove("hidden");
+ status("outreachStatus","Draft prepared for "+email+". Nothing has been sent.");
+});
+$("copyOutreach").addEventListener("click",async()=>{
+ try{await navigator.clipboard.writeText("Subject: "+$("draftSubject").value+"\n\n"+$("draftBody").value);status("outreachStatus","Draft copied. Review it and send manually if appropriate.");}
+ catch{status("outreachStatus","Clipboard access unavailable. Select and copy the draft manually.",true)}
+});
+
 $("refreshProperties").addEventListener("click",()=>void loadProperties());
 $("signOut").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut();if(error)status("workspaceStatus",error.message,true)});
 if(supabase){
