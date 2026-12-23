@@ -148,7 +148,7 @@ $("createWorkspace").addEventListener("click",async()=>{
   await loadWorkspaces();
  }catch(error){status("workspaceStatus",error.message,true)}finally{button.disabled=false}
 });
-$("workspaceSelect").addEventListener("change",async()=>{activeWorkspaceId=$("workspaceSelect").value;rememberWorkspace(activeWorkspaceId);await loadProperties();await loadSavedSearches()});
+$("workspaceSelect").addEventListener("change",async()=>{activeWorkspaceId=$("workspaceSelect").value;rememberWorkspace(activeWorkspaceId);$("searchResults")?.remove();await loadProperties();await loadSavedSearches()});
 async function loadSavedSearches(){
  if(!activeWorkspaceId)return;
  status("savedSearchStatus","Loading saved searches…");
@@ -184,19 +184,19 @@ $("savedSearchForm").addEventListener("submit",async(event)=>{
 $("savedSearchList").addEventListener("click",async(event)=>{
  const run=event.target.closest("[data-run-search]");
  if(!run)return;
- run.disabled=true;status("savedSearchStatus","Searching the selected areas across available property portals…");
+ const searchWorkspaceId=activeWorkspaceId;run.disabled=true;status("savedSearchStatus","Searching the selected areas across available property portals…");
  try{
   const {data:{session}}=await supabase.auth.getSession();
   if(!session?.access_token)throw new Error("Your sign-in has expired. Please sign in again.");
-  const response=await fetch("/api/saved-search",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({workspaceId:activeWorkspaceId,searchId:run.dataset.runSearch})});
+  const response=await fetch("/api/saved-search",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({workspaceId:searchWorkspaceId,searchId:run.dataset.runSearch})});
   const payload=await response.json();
   if(!response.ok)throw new Error(payload.error||"Property search failed.");
-  renderSearchResults(payload);
+  if(activeWorkspaceId===searchWorkspaceId)renderSearchResults(payload,searchWorkspaceId);
   status("savedSearchStatus",payload.count+" matching listing"+(payload.count===1?"":"s")+" found. Check each source listing and confirm short-let permission independently.");
  }catch(error){status("savedSearchStatus",error.message||"Property search failed.",true)}
  finally{run.disabled=false}
 });
-function renderSearchResults(payload){
+function renderSearchResults(payload,searchWorkspaceId){
  const old=$("searchResults");if(old)old.remove();
  const section=document.createElement("div");section.id="searchResults";section.className="section";
  const heading=document.createElement("h2");heading.textContent="Results: "+payload.searchName;
@@ -214,7 +214,7 @@ function renderSearchResults(payload){
   save.addEventListener("click",async()=>{
    save.disabled=true;
    try{
-    const record={workspace_id:activeWorkspaceId,source_name:result.portal,source_listing_id:result.id,source_url:result.url,image_urls:result.image?[result.image]:[],address:result.address||"Address not supplied",property_type:result.kind==="flat"?"apartment":"house",bedrooms:result.bedrooms,monthly_rent:result.rentPeriod==="pw"?Number(result.price)*52/12:Number(result.price),permission_status:"unconfirmed",pipeline_stage:"discovered",listing_status:"active"};
+    const record={workspace_id:searchWorkspaceId,source_name:result.portal,source_listing_id:result.id,source_url:result.url,image_urls:result.image?[result.image]:[],address:result.address||"Address not supplied",property_type:result.kind==="flat"?"apartment":["terraced","semi-detached","detached","bungalow"].includes(result.kind)?"house":"other",bedrooms:result.bedrooms,monthly_rent:result.rentPeriod==="pw"?Number(result.price)*52/12:Number(result.price),permission_status:"unconfirmed",pipeline_stage:"discovered",listing_status:"active"};
     const {error}=await supabase.from("properties").upsert(record,{onConflict:"workspace_id,source_name,source_listing_id",ignoreDuplicates:true});
     if(error)throw error;
     save.textContent="Saved";await loadProperties();
