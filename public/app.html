@@ -235,13 +235,34 @@ $("savedSearchList").addEventListener("click",async(event)=>{
  }catch(error){status("savedSearchStatus",error.message,true)}
 });
 async function loadProperties(){
- if(!activeWorkspaceId)return;status("propertyStatus","Loading saved properties…");
+ if(!activeWorkspaceId)return;status("propertyStatus","Loading and ranking saved properties…");
  const {data,error}=await supabase.from("properties").select("id,address,area,postcode,property_type,bedrooms,monthly_rent,source_url,permission_status,pipeline_stage,listing_status,created_at").eq("workspace_id",activeWorkspaceId).order("created_at",{ascending:false}).limit(100);
  if(error){status("propertyStatus",error.message,true);return}
  const list=$("propertyList");list.replaceChildren();
  if(!data.length){list.textContent="No properties saved yet.";status("propertyStatus","");return}
- for(const p of data){const card=document.createElement("article");card.className="property-row";const top=document.createElement("div");top.className="property-top";const title=document.createElement("strong");title.textContent=p.address||"Untitled property";const tag=document.createElement("span");tag.className="tag";tag.textContent=(p.permission_status||"unknown").replace("_"," ");top.append(title,tag);const meta=document.createElement("div");meta.className="property-meta";const rent=p.monthly_rent==null?"Rent not set":"£"+Number(p.monthly_rent).toLocaleString("en-GB")+"/month";meta.textContent=[p.area,p.postcode,p.bedrooms==null?null:p.bedrooms+" bed",rent].filter(Boolean).join(" · ");const safeUrl=safeHttpUrl(p.source_url);if(safeUrl){const link=document.createElement("a");link.href=safeUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open original listing";link.style.color="var(--gold)";link.style.fontSize="13px";card.append(top,meta,link)}else{const invalid=document.createElement("div");invalid.className="property-meta";invalid.textContent="Original listing link is invalid or unsupported.";card.append(top,meta,invalid)}const analyseButton=document.createElement("button");analyseButton.type="button";analyseButton.className="secondary";analyseButton.textContent="Analyse property";analyseButton.style.marginTop="12px";analyseButton.dataset.analyseProperty=p.id;card.append(analyseButton);list.append(card)}
- status("propertyStatus",data.length+" saved propert"+(data.length===1?"y":"ies")+" loaded.");
+ const scored=data.map(p=>{
+  let score=0;const reasons=[];const gaps=[];
+  if(p.bedrooms===2){score+=25;reasons.push("2-bed target")}else if(p.bedrooms===1){score+=18;reasons.push("1-bed option")}else if(p.bedrooms===3){score+=20;reasons.push("3-bed option")}else if(p.bedrooms==null){gaps.push("bedroom count missing")}else{score+=10;gaps.push("outside priority bedroom range")}
+  if(p.property_type==="apartment"){score+=15;reasons.push("apartment")}else if(p.property_type==="house"){score+=9;reasons.push("house")}
+  if(Number(p.monthly_rent)>0){score+=15;reasons.push("rent supplied")}else gaps.push("monthly rent missing");
+  if(p.area||p.postcode){score+=10;reasons.push("location supplied")}else gaps.push("location needs verification");
+  if(p.permission_status==="confirmed"){score+=35;reasons.push("permission marked confirmed")}else if(p.permission_status==="advertised"){score+=10;gaps.push("advertised status is not written permission")}else if(p.permission_status==="refused"){gaps.push("permission refused");score=Math.min(score,10)}else gaps.push("written short-let permission unconfirmed");
+  if(p.listing_status!=="active")gaps.push("listing status is "+p.listing_status);
+  score=Math.max(0,Math.min(100,score));if(p.permission_status!=="confirmed")score=Math.min(score,49);
+  return {...p,screenScore:score,screenReasons:reasons,screenGaps:gaps};
+ }).sort((a,b)=>b.screenScore-a.screenScore);
+ for(const p of scored){
+  const card=document.createElement("article");card.className="property-row";
+  const top=document.createElement("div");top.className="property-top";
+  const title=document.createElement("strong");title.textContent=p.address||"Untitled property";
+  const tag=document.createElement("span");tag.className="tag";tag.textContent=p.screenScore+"/100 screening";top.append(title,tag);
+  const meta=document.createElement("div");meta.className="property-meta";const rent=p.monthly_rent==null?"Rent not set":"£"+Number(p.monthly_rent).toLocaleString("en-GB")+"/month";
+  meta.textContent=[p.area,p.postcode,p.bedrooms==null?null:p.bedrooms+" bed",rent,(p.permission_status||"unknown").replace("_"," ")].filter(Boolean).join(" · ");card.append(top,meta);
+  const explanation=document.createElement("div");explanation.className="property-meta";explanation.style.marginTop="8px";explanation.textContent="Fit: "+(p.screenReasons.join(", ")||"limited listing details")+". "+(p.screenGaps.length?"Check: "+p.screenGaps.join("; ")+".":"No screening gaps recorded.");card.append(explanation);
+  const safeUrl=safeHttpUrl(p.source_url);if(safeUrl){const link=document.createElement("a");link.href=safeUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open original listing";link.style.color="var(--gold)";link.style.fontSize="13px";card.append(link)}
+  const analyseButton=document.createElement("button");analyseButton.type="button";analyseButton.className="secondary";analyseButton.textContent="Analyse property";analyseButton.style.marginTop="12px";analyseButton.dataset.analyseProperty=p.id;card.append(analyseButton);list.append(card);
+ }
+ status("propertyStatus",data.length+" properties ranked by preliminary fit. This is not a profitability forecast; unconfirmed permission remains a blocker.");
 }
 $("propertyForm").addEventListener("submit",async(event)=>{
  event.preventDefault();if(!activeWorkspaceId)return;const button=$("saveProperty");button.disabled=true;status("propertyStatus","Saving property…");
