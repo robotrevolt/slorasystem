@@ -478,7 +478,53 @@ async function handleApi(
       if (allowedTypes.length && !allowedTypes.some((v) => v === "apartment" ? row.kind === "flat" : v === "house" ? ["terraced","semi-detached","detached","bungalow"].includes(row.kind ?? "") : v === (row.kind ?? ""))) return false;
       return true;
     }).sort((a,b) => a.price-b.price).slice(0,100);
-    return send(res, 200, JSON.stringify({ status: "ok", searchName: saved.name, locations, count: filtered.length, results: filtered, sources }));
+
+    // Persist every discovered lead automatically in the authenticated workspace.
+    // Conflicts are ignored so rerunning a search never creates duplicate records.
+    // Permission remains explicitly unconfirmed: a portal advert is not consent
+    // for short-let / subletting use.
+    let autoSaved = 0;
+    const saveErrors: string[] = [];
+    for (const row of filtered) {
+      if (!row.url) continue;
+      const propertyUrl = new URL(`${supabaseUrl}/rest/v1/properties`);
+      propertyUrl.searchParams.set("on_conflict", "workspace_id,source_name,source_listing_id");
+      const propertyRecord = {
+        workspace_id: workspaceId,
+        source_name: String(row.portal ?? "unknown"),
+        source_listing_id: String(row.id ?? ""),
+        source_url: row.url,
+        address: row.address || "Address not supplied",
+        area: null,
+        postcode: null,
+        property_type: row.kind === "flat" ? "apartment" : ["terraced","semi-detached","detached","bungalow"].includes(row.kind ?? "") ? "house" : "other",
+        bedrooms: row.bedrooms ?? null,
+        monthly_rent: row.rentPeriod === "pw" ? Number(row.price) * 52 / 12 : Number(row.price),
+        description: null,
+        image_urls: row.image ? [row.image] : [],
+        permission_status: "unconfirmed",
+        pipeline_stage: "discovered",
+        listing_status: "active",
+        last_verified_at: new Date().toISOString(),
+      };
+      const saveResponse = await fetch(propertyUrl, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=representation" },
+        body: JSON.stringify(propertyRecord),
+      });
+      if (saveResponse.ok) {
+        const savedRows = await saveResponse.json() as unknown[];
+        autoSaved += savedRows.length;
+      } else {
+        saveErrors.push(`${row.url}: ${(await saveResponse.text()).slice(0,180)}`);
+      }
+    }
+    return send(res, 200, JSON.stringify({
+      status: "ok", searchName: saved.name, locations, count: filtered.length,
+      autoSaved, alreadyInWorkspace: filtered.length - autoSaved - saveErrors.length,
+      saveErrors: saveErrors.slice(0,5), results: filtered, sources,
+      note: "New listings are saved automatically. All portal leads remain permission_unconfirmed until written short-let permission is independently verified."
+    }));
   }
 
 
