@@ -130,7 +130,7 @@ input,select{background:#11140f;border-color:#3b4235}input:focus,select:focus{bo
 <div class="form-grid"><div class="full"><label for="analystStartup">Estimated one-off startup costs (£)</label><input id="analystStartup" type="number" min="0" step="1" placeholder="Furnishing, deposit, setup etc."></div><div class="full"><label for="analystEvidence">Evidence and assumptions</label><input id="analystEvidence" maxlength="1200" placeholder="Add comparable listings, agent confirmation, cost sources or research links"></div></div>
 <button class="primary" id="runAnalysis" type="button">Calculate all three scenarios</button>
 <div class="status" id="analystStatus" role="status" aria-live="polite"></div>
-<div id="analystResults" class="hidden"></div>
+<div id="analystResults" class="hidden"></div><div class="section" id="analysisHistory"><h3>Saved assessment history</h3><p class="muted">Previous scenario runs for this property.</p><div id="analysisHistoryList" class="property-list"><div class="empty-state">Select a property to view its saved assessments.</div></div></div>
 </div>
 <div id="createArea" class="hidden"><label for="workspaceName">Workspace name</label><input id="workspaceName" maxlength="80" value="LoraLocating"><button class="primary" id="createWorkspace" type="button">Create workspace</button></div>
 <div class="status" id="workspaceStatus" role="status" aria-live="polite"></div>
@@ -344,6 +344,22 @@ $("propertyForm").addEventListener("submit",async(event)=>{
  try{const {error}=await supabase.from("properties").insert(record);if(error)throw error;$("propertyForm").reset();$("propertyType").value="apartment";$("permissionStatus").value="unconfirmed";status("propertyStatus","Property saved.");await loadProperties()}catch(error){status("propertyStatus",error.message,true)}finally{button.disabled=false}
 });
 let selectedAnalysisProperty=null;
+async function loadAnalysisHistory(propertyId){
+ const list=$("analysisHistoryList");list.replaceChildren();
+ const {data,error}=await supabase.from("property_analyses").select("id,scenario,nightly_rate,occupancy_percent,monthly_revenue,monthly_costs,monthly_profit,break_even_occupancy,roi_percent,investment_score,confidence,created_at").eq("workspace_id",activeWorkspaceId).eq("property_id",propertyId).order("created_at",{ascending:false}).limit(12);
+ if(error){list.textContent="Could not load saved assessments: "+error.message;return}
+ if(!data.length){list.innerHTML='<div class="empty-state">No saved assessments yet. Run the three scenarios above to create the first one.</div>';return}
+ for(const item of data){
+  const card=document.createElement("article");card.className="property-row";
+  const top=document.createElement("div");top.className="property-top";
+  const title=document.createElement("strong");title.textContent=item.scenario.charAt(0).toUpperCase()+item.scenario.slice(1)+" scenario";
+  const tag=document.createElement("span");tag.className="tag warn";tag.textContent=String(item.investment_score??"—")+"/100 · "+(item.confidence||"low")+" confidence";top.append(title,tag);
+  const meta=document.createElement("div");meta.className="property-meta";
+  meta.textContent="Saved "+new Date(item.created_at).toLocaleString("en-GB")+" · "+money(item.monthly_profit??0)+" monthly operating profit · "+Number(item.break_even_occupancy??0).toFixed(1)+"% break-even occupancy";
+  const details=document.createElement("div");details.className="property-meta";details.textContent=money(item.nightly_rate??0)+" nightly · "+Number(item.occupancy_percent??0).toFixed(1)+"% occupancy · "+money(item.monthly_revenue??0)+" revenue · "+money(item.monthly_costs??0)+" costs";
+  card.append(top,meta,details);list.append(card);
+ }
+}
 function metricLine(label,value){const row=document.createElement("div");row.className="property-meta";row.textContent=label+": "+value;return row}
 function renderMarketResearch(data){
  const root=$("marketResults");root.replaceChildren();
@@ -422,6 +438,7 @@ $("propertyList").addEventListener("click",async event=>{
  const button=event.target.closest("[data-analyse-property]");
  if(!button)return;
  selectedAnalysisProperty=button.dataset.analyseProperty;
+ void loadAnalysisHistory(selectedAnalysisProperty);
  $("marketResults").classList.add("hidden");
  const title=button.closest(".property-row").querySelector("strong").textContent;
  $("analystTitle").textContent="Assessment: "+title;
