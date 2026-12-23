@@ -85,6 +85,18 @@ function loadUi(): string {
   return "<!doctype html><title>uk-property-mcp</title><p>UI not found — ensure public/index.html is deployed.</p>";
 }
 
+function loadApp(): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const p of [
+    join(process.cwd(), "public", "app.html"),
+    join(here, "..", "..", "public", "app.html"),
+    join(here, "..", "public", "app.html"),
+  ]) {
+    try { return readFileSync(p, "utf8"); } catch { /* try next */ }
+  }
+  return "<!doctype html><title>LoraLocating</title><p>App page not found.</p>";
+}
+
 /**
  * One search of a covered city is 130KB of JSON and the page itself is 48KB.
  * Uncompressed that is most of a second on a phone, so gzip anything worth
@@ -122,6 +134,22 @@ async function main(): Promise<void> {
     const path = url.pathname;
     (res as ServerResponse & { __gzip?: boolean }).__gzip =
       /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""));
+
+    // LoraLocating app shell; Supabase Auth and RLS protect workspace data.
+    if (req.method === "GET" && (path === "/app" || path === "/app/")) {
+      return send(res, 200, loadApp(), "text/html; charset=utf-8");
+    }
+
+    // Browser-safe Supabase configuration only. Never expose service-role secrets.
+    if (req.method === "GET" && path === "/api/config") {
+      const supabaseUrl = process.env.SUPABASE_URL ?? "";
+      const supabasePublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? "";
+      return send(res, 200, JSON.stringify({
+        supabaseConfigured: Boolean(supabaseUrl && supabasePublishableKey),
+        supabaseUrl: supabaseUrl || null,
+        supabasePublishableKey: supabasePublishableKey || null,
+      }));
+    }
 
     // Public: the UI shell and health. API and MCP are token-locked below.
     if (req.method === "GET" && (path === "/" || path === "/index.html")) {
