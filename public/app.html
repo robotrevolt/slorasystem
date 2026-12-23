@@ -199,7 +199,13 @@ function rememberWorkspace(id){
  if(!workspacePreferenceKey||!id)return;
  try{localStorage.setItem(workspacePreferenceKey,id)}catch{}
 }
-function normaliseUkAddress(address,postcode){\n const clean=value=>String(value||"").replace(/\\s+/g," ").replace(/\\s*,\\s*/g,", ").trim().replace(/^,+|,+$/g,"");\n const pc=clean(postcode).toUpperCase().replace(/\\s+/g,"");\n const formattedPostcode=pc.length>3?pc.slice(0,-3)+" "+pc.slice(-3):pc;\n return {address:clean(address),postcode:formattedPostcode};\n}\nfunction safeHttpUrl(value){
+function normaliseUkAddress(address,postcode){
+ const clean=value=>String(value||"").replace(/\s+/g," ").replace(/\s*,\s*/g,", ").trim().replace(/^,+|,+$/g,"");
+ const pc=clean(postcode).toUpperCase().replace(/\s+/g,"");
+ const formattedPostcode=pc.length>3?pc.slice(0,-3)+" "+pc.slice(-3):pc;
+ return {address:clean(address),postcode:formattedPostcode};
+}
+function safeHttpUrl(value){
  try{
   const parsed=new URL(value);
   return parsed.protocol==="https:"||parsed.protocol==="http:" ? parsed.href : null;
