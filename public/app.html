@@ -404,6 +404,16 @@ function metricLine(label,value){const row=document.createElement("div");row.cla
 function renderMarketResearch(data){
  const root=$("marketResults");root.replaceChildren();
  const market=data.market||{},summary=market.summary||{},estimate=data.estimate||{},monthly=estimate.projected_monthly||{},annual=estimate.projected_annual||{},grade=market.grade||{},comp=estimate.comps||{};
+ const adr=Number(monthly.adr||0),occupancy=Number(monthly.occupancy_pct||0);
+ if(adr>0&&occupancy>0){
+  $("realisticNightly").value=String(Math.round(adr));
+  $("realisticOccupancy").value=String(Math.round(occupancy));
+  $("conservativeNightly").value=String(Math.round(adr*.85));
+  $("conservativeOccupancy").value=String(Math.max(1,Math.round(occupancy*.85)));
+  $("optimisticNightly").value=String(Math.round(adr*1.1));
+  $("optimisticOccupancy").value=String(Math.min(95,Math.round(occupancy*1.05)));
+  $("analystEvidence").value="PMI property-level STR estimate · "+(data.resolvedAddress||"verified address")+". "+String(comp.listings_sampled??"Unknown")+" comparable listings within "+String(comp.radius_m??"unknown")+"m; "+String(estimate.confidence||"unknown")+" provider confidence. Conservative/optimistic cases apply 15% downside / 10% upside ADR and 15% downside / 5% upside occupancy sensitivity.";
+ }
  const section=document.createElement("div");section.className="section";
  const title=document.createElement("h3");title.textContent="Property-level projection · "+data.provider;section.append(title);
  section.append(metricLine("Resolved address",data.resolvedAddress||"Not supplied"));
