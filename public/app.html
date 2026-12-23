@@ -212,7 +212,7 @@ $("savedSearchList").addEventListener("click",async(event)=>{
   const payload=await response.json();
   if(!response.ok)throw new Error(payload.error||"Property search failed.");
   if(activeWorkspaceId===searchWorkspaceId)renderSearchResults(payload,searchWorkspaceId);
-  status("savedSearchStatus",payload.count+" matching listing"+(payload.count===1?"":"s")+" found. Check each source listing and confirm short-let permission independently.");
+  status("savedSearchStatus",payload.count+" matching listings found · "+(payload.autoSaved||0)+" new leads saved automatically. "+(payload.saveErrors?.length?payload.saveErrors.length+" could not be saved.":"All new leads are in your workspace for screening."));
  }catch(error){status("savedSearchStatus",error.message||"Property search failed.",true)}
  finally{run.disabled=false}
 });
@@ -220,7 +220,7 @@ function renderSearchResults(payload,searchWorkspaceId){
  const old=$("searchResults");if(old)old.remove();
  const section=document.createElement("div");section.id="searchResults";section.className="section";
  const heading=document.createElement("h2");heading.textContent="Results: "+payload.searchName;
- const note=document.createElement("p");note.className="muted";note.textContent="Live portal results are leads, not permission to operate serviced accommodation. Verify availability, rent and written landlord permission before proceeding.";
+ const note=document.createElement("p");note.className="muted";note.textContent="New listings are saved automatically to your workspace. Portal adverts are leads, not permission to operate serviced accommodation; written landlord permission must still be verified.";
  section.append(heading,note);
  for(const result of payload.results||[]){
   const card=document.createElement("article");card.className="property-row";
@@ -230,17 +230,8 @@ function renderSearchResults(payload,searchWorkspaceId){
   const meta=document.createElement("div");meta.className="property-meta";meta.textContent="Source: "+result.portal+" · Availability and permission not verified";
   const actions=document.createElement("div");actions.style.display="flex";actions.style.gap="8px";actions.style.marginTop="10px";
   const link=document.createElement("a");link.href=result.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open original listing";link.style.color="var(--gold)";link.style.alignSelf="center";
-  const save=document.createElement("button");save.type="button";save.className="secondary";save.textContent="Save to workspace";
-  save.addEventListener("click",async()=>{
-   save.disabled=true;
-   try{
-    const record={workspace_id:searchWorkspaceId,source_name:result.portal,source_listing_id:result.id,source_url:result.url,image_urls:result.image?[result.image]:[],address:result.address||"Address not supplied",property_type:result.kind==="flat"?"apartment":["terraced","semi-detached","detached","bungalow"].includes(result.kind)?"house":"other",bedrooms:result.bedrooms,monthly_rent:result.rentPeriod==="pw"?Number(result.price)*52/12:Number(result.price),permission_status:"unconfirmed",pipeline_stage:"discovered",listing_status:"active"};
-    const {error}=await supabase.from("properties").upsert(record,{onConflict:"workspace_id,source_name,source_listing_id",ignoreDuplicates:true});
-    if(error)throw error;
-    save.textContent="Saved";await loadProperties();
-   }catch(error){save.disabled=false;save.textContent="Retry save";status("savedSearchStatus",error.message||"Could not save listing.",true)}
-  });
-  actions.append(link,save);card.append(top,meta,actions);section.append(card);
+  const saved=document.createElement("span");saved.className="tag";saved.textContent="Auto-saved to workspace";
+  actions.append(link,saved);card.append(top,meta,actions);section.append(card);
  }
  const sources=document.createElement("p");sources.className="note";sources.textContent="Locations searched: "+(payload.locations||[]).join(", ")+". Results depend on portal coverage and availability at search time.";
  section.append(sources);$("savedSearchSection").append(section);
