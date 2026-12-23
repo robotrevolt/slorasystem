@@ -117,15 +117,36 @@ input,select{background:#11140f;border-color:#3b4235}input:focus,select:focus{bo
 </div>
 <div class="section" style="margin-top:14px">
 <h3>Conservative scenario</h3><p class="muted">Enter cautious, evidence-based assumptions for a weaker trading month.</p>
-<div class="form-grid"><div><label for="conservativeNightly">Nightly rate (£)</label><input id="conservativeNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="conservativeOccupancy">Occupancy (%)</label><input id="conservativeOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 45"></div><div class="full"><label for="conservativeCosts">Other monthly costs (£)</label><input id="conservativeCosts" type="number" min="0" step="1" placeholder="All operating costs except rent"></div></div>
+<div class="form-grid"><div><label for="conservativeNightly">Nightly rate (£)</label><input id="conservativeNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="conservativeOccupancy">Occupancy (%)</label><input id="conservativeOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 45"></div><div class="full"><div class="eyebrow" style="margin:8px 0">Monthly operating costs · excluding rent</div><p class="note">Enter monthly averages for this scenario. Leave a category at £0 only if it genuinely does not apply.</p></div>
+<div><label for="conservativeUtilities">Utilities & energy (£)</label><input id="conservativeUtilities" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="conservativeCleaning">Cleaning & laundry (£)</label><input id="conservativeCleaning" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="conservativePlatform">Platform / payment fees (£)</label><input id="conservativePlatform" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="conservativeInsurance">Insurance (£)</label><input id="conservativeInsurance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="conservativeRates">Council tax / business rates (£)</label><input id="conservativeRates" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="conservativeMaintenance">Maintenance, internet & other (£)</label><input id="conservativeMaintenance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div class="full"><div class="property-meta" id="conservativeCostTotal">Other monthly costs total: £0</div></div></div>
 </div>
 <div class="section" style="margin-top:14px">
 <h3>Realistic scenario</h3><p class="muted">Your best estimate, supported by local comparable listings and cost research.</p>
-<div class="form-grid"><div><label for="realisticNightly">Nightly rate (£)</label><input id="realisticNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="realisticOccupancy">Occupancy (%)</label><input id="realisticOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 60"></div><div class="full"><label for="realisticCosts">Other monthly costs (£)</label><input id="realisticCosts" type="number" min="0" step="1" placeholder="All operating costs except rent"></div></div>
+<div class="form-grid"><div><label for="realisticNightly">Nightly rate (£)</label><input id="realisticNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="realisticOccupancy">Occupancy (%)</label><input id="realisticOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 60"></div><div class="full"><div class="eyebrow" style="margin:8px 0">Monthly operating costs · excluding rent</div><p class="note">Enter monthly averages for this scenario. Leave a category at £0 only if it genuinely does not apply.</p></div>
+<div><label for="realisticUtilities">Utilities & energy (£)</label><input id="realisticUtilities" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="realisticCleaning">Cleaning & laundry (£)</label><input id="realisticCleaning" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="realisticPlatform">Platform / payment fees (£)</label><input id="realisticPlatform" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="realisticInsurance">Insurance (£)</label><input id="realisticInsurance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="realisticRates">Council tax / business rates (£)</label><input id="realisticRates" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="realisticMaintenance">Maintenance, internet & other (£)</label><input id="realisticMaintenance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div class="full"><div class="property-meta" id="realisticCostTotal">Other monthly costs total: £0</div></div></div>
 </div>
 <div class="section" style="margin-top:14px">
 <h3>Optimistic scenario</h3><p class="muted">An upside case, not a target or promise.</p>
-<div class="form-grid"><div><label for="optimisticNightly">Nightly rate (£)</label><input id="optimisticNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="optimisticOccupancy">Occupancy (%)</label><input id="optimisticOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 75"></div><div class="full"><label for="optimisticCosts">Other monthly costs (£)</label><input id="optimisticCosts" type="number" min="0" step="1" placeholder="All operating costs except rent"></div></div>
+<div class="form-grid"><div><label for="optimisticNightly">Nightly rate (£)</label><input id="optimisticNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="optimisticOccupancy">Occupancy (%)</label><input id="optimisticOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 75"></div><div class="full"><div class="eyebrow" style="margin:8px 0">Monthly operating costs · excluding rent</div><p class="note">Enter monthly averages for this scenario. Leave a category at £0 only if it genuinely does not apply.</p></div>
+<div><label for="optimisticUtilities">Utilities & energy (£)</label><input id="optimisticUtilities" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="optimisticCleaning">Cleaning & laundry (£)</label><input id="optimisticCleaning" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="optimisticPlatform">Platform / payment fees (£)</label><input id="optimisticPlatform" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="optimisticInsurance">Insurance (£)</label><input id="optimisticInsurance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="optimisticRates">Council tax / business rates (£)</label><input id="optimisticRates" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="optimisticMaintenance">Maintenance, internet & other (£)</label><input id="optimisticMaintenance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div class="full"><div class="property-meta" id="optimisticCostTotal">Other monthly costs total: £0</div></div></div>
 </div>
 <div class="form-grid"><div class="full"><label for="analystStartup">Estimated one-off startup costs (£)</label><input id="analystStartup" type="number" min="0" step="1" placeholder="Furnishing, deposit, setup etc."></div><div class="full"><label for="analystEvidence">Evidence and assumptions</label><input id="analystEvidence" maxlength="1200" placeholder="Add comparable listings, agent confirmation, cost sources or research links"></div></div>
 <button class="primary" id="runAnalysis" type="button">Calculate all three scenarios</button>
@@ -469,11 +490,11 @@ $("runAnalysis").addEventListener("click",async()=>{
  if(!selectedAnalysisProperty||!activeWorkspaceId)return;
  const startup=Number($("analystStartup").value);
  const scenarios=[
-  {key:"conservative",label:"Conservative",nightly:Number($("conservativeNightly").value),occupancy:Number($("conservativeOccupancy").value),otherCosts:Number($("conservativeCosts").value)},
-  {key:"realistic",label:"Realistic",nightly:Number($("realisticNightly").value),occupancy:Number($("realisticOccupancy").value),otherCosts:Number($("realisticCosts").value)},
-  {key:"optimistic",label:"Optimistic",nightly:Number($("optimisticNightly").value),occupancy:Number($("optimisticOccupancy").value),otherCosts:Number($("optimisticCosts").value)}
+  {key:"conservative",label:"Conservative",nightly:Number($("conservativeNightly").value),occupancy:Number($("conservativeOccupancy").value),otherCosts:["Utilities","Cleaning","Platform","Insurance","Rates","Maintenance"].reduce((total,part)=>total+Number($("conservative"+part).value||0),0),costBreakdown:{utilities:Number($("conservativeUtilities").value||0),cleaning:Number($("conservativeCleaning").value||0),platform_fees:Number($("conservativePlatform").value||0),insurance:Number($("conservativeInsurance").value||0),council_tax_business_rates:Number($("conservativeRates").value||0),maintenance_internet_other:Number($("conservativeMaintenance").value||0)}},
+  {key:"realistic",label:"Realistic",nightly:Number($("realisticNightly").value),occupancy:Number($("realisticOccupancy").value),otherCosts:["Utilities","Cleaning","Platform","Insurance","Rates","Maintenance"].reduce((total,part)=>total+Number($("realistic"+part).value||0),0),costBreakdown:{utilities:Number($("realisticUtilities").value||0),cleaning:Number($("realisticCleaning").value||0),platform_fees:Number($("realisticPlatform").value||0),insurance:Number($("realisticInsurance").value||0),council_tax_business_rates:Number($("realisticRates").value||0),maintenance_internet_other:Number($("realisticMaintenance").value||0)}},
+  {key:"optimistic",label:"Optimistic",nightly:Number($("optimisticNightly").value),occupancy:Number($("optimisticOccupancy").value),otherCosts:["Utilities","Cleaning","Platform","Insurance","Rates","Maintenance"].reduce((total,part)=>total+Number($("optimistic"+part).value||0),0),costBreakdown:{utilities:Number($("optimisticUtilities").value||0),cleaning:Number($("optimisticCleaning").value||0),platform_fees:Number($("optimisticPlatform").value||0),insurance:Number($("optimisticInsurance").value||0),council_tax_business_rates:Number($("optimisticRates").value||0),maintenance_internet_other:Number($("optimisticMaintenance").value||0)}}
  ];
- if(!Number.isFinite(startup)||startup<0||scenarios.some(s=>!Number.isFinite(s.nightly)||s.nightly<=0||!Number.isFinite(s.occupancy)||s.occupancy<=0||s.occupancy>100||!Number.isFinite(s.otherCosts)||s.otherCosts<0)){
+ if(!Number.isFinite(startup)||startup<0||scenarios.some(s=>!Number.isFinite(s.nightly)||s.nightly<=0||!Number.isFinite(s.occupancy)||s.occupancy<=0||s.occupancy>100||!Number.isFinite(s.otherCosts)||s.otherCosts<0||Object.values(s.costBreakdown).some(v=>!Number.isFinite(v)||v<0))){
   status("analystStatus","Complete all three scenarios: nightly rate above £0, occupancy from 1–100%, other costs £0 or more, and valid startup costs.",true);return;
  }
  const button=$("runAnalysis");button.disabled=true;status("analystStatus","Calculating and saving all three scenarios…");
@@ -506,7 +527,7 @@ $("runAnalysis").addEventListener("click",async()=>{
    missing.push("Written landlord and, where relevant, freeholder/building-management permission.");
    missing.push("Verified nightly-rate and occupancy comparables for this area and property type.");
    missing.push("Confirmed utilities, cleaning, insurance, platform fees, council tax/business rates and maintenance.");
-   const assumptions={days_per_month:days,nightly_rate_source:"User-entered scenario assumption; not independently verified",occupancy_source:"User-entered scenario assumption; not independently verified",other_monthly_costs_excludes_rent:true,evidence_note:evidence,rent};
+   const assumptions={days_per_month:days,nightly_rate_source:"User-entered scenario assumption; not independently verified",occupancy_source:"User-entered scenario assumption; not independently verified",other_monthly_costs_excludes_rent:true,monthly_cost_breakdown:s.costBreakdown,evidence_note:evidence,rent};
    records.push({workspace_id:activeWorkspaceId,property_id:property.id,scenario:s.key,nightly_rate:s.nightly,occupancy_percent:s.occupancy,monthly_revenue:monthlyRevenue,monthly_costs:monthlyCosts,monthly_profit:monthlyProfit,startup_cost:startup,break_even_occupancy:breakEven,roi_percent:roi,investment_score:score,confidence:"low",assumptions,risks,missing_information:missing,created_by:currentUserId});
    computed.push({...s,monthlyRevenue,monthlyCosts,monthlyProfit,breakEven,roi,score,risks,missing});
   }
