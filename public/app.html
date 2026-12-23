@@ -133,6 +133,7 @@ async function loadWorkspaces(){
  select.value=activeWorkspaceId;
  rememberWorkspace(activeWorkspaceId)
  $("propertySection").classList.remove("hidden");
+ $("savedSearchSection").classList.remove("hidden");
  status("workspaceStatus",data.length>1?"Workspace access confirmed. Choose which workspace to use.":"Workspace access confirmed.");
  await loadProperties();
  await loadSavedSearches();
