@@ -486,6 +486,16 @@ $("propertyList").addEventListener("click",async event=>{
    :"Address loaded. LoraLocating will attempt automatic address resolution; no paid estimate is requested until a property is identified.");
  }catch(error){status("marketStatus",error.message||"Could not load the saved property address.",true)}
 });
+for(const scenario of ["conservative","realistic","optimistic"]){
+ const updateCostTotal=()=>{
+  const total=["Utilities","Cleaning","Platform","Insurance","Rates","Maintenance"].reduce((sum,part)=>sum+Number($(scenario+part).value||0),0);
+  $(scenario+"CostTotal").textContent="Other monthly costs total: "+money(total);
+ };
+ for(const part of ["Utilities","Cleaning","Platform","Insurance","Rates","Maintenance"]){
+  $(scenario+part).addEventListener("input",updateCostTotal);
+ }
+ updateCostTotal();
+}
 $("runAnalysis").addEventListener("click",async()=>{
  if(!selectedAnalysisProperty||!activeWorkspaceId)return;
  const startup=Number($("analystStartup").value);
