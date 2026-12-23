@@ -258,7 +258,7 @@ async function handleApi(
       const u = new URL(`${supabaseUrl}/rest/v1/${table}`);
       u.search = new URLSearchParams(params).toString();
       const response = await fetch(u, { headers: dbHeaders });
-      if (!response.ok) throw new Error(`Supabase ${table} read failed (${response.status})`);
+      if (!response.ok) throw new Error(`Supabase ${table} read failed (${response.status}): ${(await response.text()).slice(0,500)}`);
       return await response.json() as Array<Record<string, any>>;
     };
     const postRow = async (table: string, row: Record<string,unknown>) => {
