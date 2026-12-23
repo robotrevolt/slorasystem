@@ -165,8 +165,9 @@ async function loadSavedSearches(){
   details.textContent=[(search.locations||[]).join(", "),search.min_beds==null?"Any beds":search.min_beds+"–"+(search.max_beds??"any")+" beds",search.min_rent==null&&search.max_rent==null?"Any rent":"£"+(search.min_rent??0)+"–£"+(search.max_rent??"any")+"/month",(search.property_types||[]).join(", "),"Every "+search.cadence_hours+" hours (planned)"].filter(Boolean).join(" · ");
   const actions=document.createElement("div");actions.style.display="flex";actions.style.gap="8px";actions.style.marginTop="10px";
   const toggle=document.createElement("button");toggle.type="button";toggle.className="secondary";toggle.textContent=search.enabled?"Pause search":"Enable search";toggle.dataset.toggleSearch=search.id;toggle.dataset.enabled=String(search.enabled);
+  const run=document.createElement("button");run.type="button";run.className="secondary";run.textContent="Run search";run.dataset.runSearch=search.id;run.disabled=!search.enabled;
   const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Delete";remove.dataset.deleteSearch=search.id;
-  actions.append(toggle,remove);card.append(top,details,actions);list.append(card);
+  actions.append(run,toggle,remove);card.append(top,details,actions);list.append(card);
  }
  status("savedSearchStatus",data.length+" saved search"+(data.length===1?"":"es")+" loaded.");
 }
@@ -180,6 +181,50 @@ $("savedSearchForm").addEventListener("submit",async(event)=>{
  const record={workspace_id:activeWorkspaceId,name:$("searchName").value.trim(),locations:$("searchLocations").value.split(",").map(x=>x.trim()).filter(Boolean),min_beds:minBeds,max_beds:maxBeds,min_rent:minRent,max_rent:maxRent,property_types:$("searchTypes").value.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean),enabled:true,cadence_hours:Number($("searchCadence").value),created_by:currentUserId};
  try{const {error}=await supabase.from("saved_searches").insert(record);if(error)throw error;$("savedSearchForm").reset();$("searchMinBeds").value="1";$("searchMaxBeds").value="3";$("searchTypes").value="apartment, house";$("searchCadence").value="12";status("savedSearchStatus","Search criteria saved.");await loadSavedSearches()}catch(error){status("savedSearchStatus",error.message,true)}finally{button.disabled=false}
 });
+$("savedSearchList").addEventListener("click",async(event)=>{
+ const run=event.target.closest("[data-run-search]");
+ if(!run)return;
+ run.disabled=true;status("savedSearchStatus","Searching the selected areas across available property portals…");
+ try{
+  const {data:{session}}=await supabase.auth.getSession();
+  if(!session?.access_token)throw new Error("Your sign-in has expired. Please sign in again.");
+  const response=await fetch("/api/saved-search",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({workspaceId:activeWorkspaceId,searchId:run.dataset.runSearch})});
+  const payload=await response.json();
+  if(!response.ok)throw new Error(payload.error||"Property search failed.");
+  renderSearchResults(payload);
+  status("savedSearchStatus",payload.count+" matching listing"+(payload.count===1?"":"s")+" found. Check each source listing and confirm short-let permission independently.");
+ }catch(error){status("savedSearchStatus",error.message||"Property search failed.",true)}
+ finally{run.disabled=false}
+});
+function renderSearchResults(payload){
+ const old=$("searchResults");if(old)old.remove();
+ const section=document.createElement("div");section.id="searchResults";section.className="section";
+ const heading=document.createElement("h2");heading.textContent="Results: "+payload.searchName;
+ const note=document.createElement("p");note.className="muted";note.textContent="Live portal results are leads, not permission to operate serviced accommodation. Verify availability, rent and written landlord permission before proceeding.";
+ section.append(heading,note);
+ for(const result of payload.results||[]){
+  const card=document.createElement("article");card.className="property-row";
+  const top=document.createElement("div");top.className="property-top";
+  const title=document.createElement("strong");title.textContent=(result.address||"Rental listing")+" · £"+Number(result.price).toLocaleString("en-GB")+(result.rentPeriod==="pw"?"/week":"/month");
+  const tag=document.createElement("span");tag.className="tag";tag.textContent=(result.bedrooms==null?"Beds unknown":result.bedrooms+" bed")+" · "+(result.kind||"Type unknown");top.append(title,tag);
+  const meta=document.createElement("div");meta.className="property-meta";meta.textContent="Source: "+result.portal+" · Availability and permission not verified";
+  const actions=document.createElement("div");actions.style.display="flex";actions.style.gap="8px";actions.style.marginTop="10px";
+  const link=document.createElement("a");link.href=result.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open original listing";link.style.color="var(--gold)";link.style.alignSelf="center";
+  const save=document.createElement("button");save.type="button";save.className="secondary";save.textContent="Save to workspace";
+  save.addEventListener("click",async()=>{
+   save.disabled=true;
+   try{
+    const record={workspace_id:activeWorkspaceId,source_name:result.portal,source_listing_id:result.id,source_url:result.url,image_urls:result.image?[result.image]:[],address:result.address||"Address not supplied",property_type:result.kind==="flat"?"apartment":"house",bedrooms:result.bedrooms,monthly_rent:result.rentPeriod==="pw"?Number(result.price)*52/12:Number(result.price),permission_status:"unconfirmed",pipeline_stage:"discovered",listing_status:"active"};
+    const {error}=await supabase.from("properties").upsert(record,{onConflict:"workspace_id,source_name,source_listing_id",ignoreDuplicates:true});
+    if(error)throw error;
+    save.textContent="Saved";await loadProperties();
+   }catch(error){save.disabled=false;save.textContent="Retry save";status("savedSearchStatus",error.message||"Could not save listing.",true)}
+  });
+  actions.append(link,save);card.append(top,meta,actions);section.append(card);
+ }
+ const sources=document.createElement("p");sources.className="note";sources.textContent="Locations searched: "+(payload.locations||[]).join(", ")+". Results depend on portal coverage and availability at search time.";
+ section.append(sources);$("savedSearchSection").append(section);
+}
 $("savedSearchList").addEventListener("click",async(event)=>{
  const toggle=event.target.closest("[data-toggle-search]"),remove=event.target.closest("[data-delete-search]");
  try{
