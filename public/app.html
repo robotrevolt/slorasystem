@@ -561,7 +561,7 @@ $("propertyList").addEventListener("click",async event=>{
  $("marketResults").classList.add("hidden");
  const title=button.closest(".property-row").querySelector("strong").textContent;
  $("analystTitle").textContent="Assessment: "+title;
- $("analystSection").classList.remove("hidden");
+ $("analystSection").classList.remove("hidden");showWorkspaceView("analystSection");
  $("analystResults").classList.add("hidden");
  status("analystStatus","Enter researched assumptions below. The listing rent is included automatically.");
  $("analystSection").scrollIntoView({behavior:"smooth",block:"start"});
@@ -576,12 +576,21 @@ $("propertyList").addEventListener("click",async event=>{
    .select("id,address,area,postcode,bedrooms,property_type")
    .eq("id",selectedAnalysisProperty).eq("workspace_id",activeWorkspaceId).single();
   if(error)throw error;
-  $("marketAddress").value=property.address||"";
-  $("marketArea").value=property.area||"";
-  $("marketPostcode").value=property.postcode||"";
-  status("marketStatus",property.postcode
-   ?"Address details loaded. LoraLocating can now search PMI automatically."
-   :"Address loaded. LoraLocating will attempt automatic address resolution; no paid estimate is requested until a property is identified.");
+  const normalized=normaliseUkAddress(property.address||"",property.postcode||"");
+  $("marketAddress").value=normalized.address;
+  $("marketArea").value=String(property.area||"").replace(/\\s+/g," ").trim();
+  $("marketPostcode").value=normalized.postcode;
+  if(normalized.address!==String(property.address||"")||normalized.postcode!==String(property.postcode||"")){
+   const {error:normaliseError}=await supabase.from("properties").update({address:normalized.address,postcode:normalized.postcode||null,area:$("marketArea").value||null}).eq("id",selectedAnalysisProperty).eq("workspace_id",activeWorkspaceId);
+   if(normaliseError)console.warn("Address normalisation could not be saved:",normaliseError.message);
+  }
+  status("marketStatus","Property address standardised. Starting automatic address matching; any paid estimate still requires your approval.");
+  const autoKey="loralocating.pmi.lookup."+selectedAnalysisProperty;
+  let attempted=false;try{attempted=sessionStorage.getItem(autoKey)==="1"}catch{}
+  if(!attempted&&normalized.address){
+   try{sessionStorage.setItem(autoKey,"1")}catch{}
+   void requestMarketResearch();
+  }
  }catch(error){status("marketStatus",error.message||"Could not load the saved property address.",true)}
 });
 for(const scenario of ["conservative","realistic","optimistic"]){
