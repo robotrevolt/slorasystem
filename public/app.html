@@ -330,6 +330,16 @@ async function loadProperties(){
  if(!activeWorkspaceId)return;status("propertyStatus","Loading and ranking saved properties…");
  const {data,error}=await supabase.from("properties").select("id,address,area,postcode,property_type,bedrooms,monthly_rent,description,source_name,source_url,permission_status,pipeline_stage,listing_status,created_at").eq("workspace_id",activeWorkspaceId).order("created_at",{ascending:false}).limit(100);
  if(error){status("propertyStatus",error.message,true);return}
+ const propertyIds=data.map(p=>p.id);
+ const latestAnalyses=new Map(),latestMarkets=new Map();
+ if(propertyIds.length){
+  const [analysisResult,marketResult]=await Promise.all([
+   supabase.from("property_analyses").select("property_id,scenario,monthly_revenue,monthly_profit,break_even_occupancy,roi_percent,confidence,created_at").eq("workspace_id",activeWorkspaceId).in("property_id",propertyIds).order("created_at",{ascending:false}).limit(500),
+   supabase.from("market_data_snapshots").select("property_id,market_data,property_estimate,retrieved_at").eq("workspace_id",activeWorkspaceId).in("property_id",propertyIds).order("retrieved_at",{ascending:false}).limit(100)
+  ]);
+  for(const item of analysisResult.data||[]){const existing=latestAnalyses.get(item.property_id);if(!existing||item.scenario==="realistic"&&!existing.realistic){const value=latestAnalyses.get(item.property_id)||{};if(item.scenario==="realistic")value.realistic=item;else if(!value.latest)value.latest=item;latestAnalyses.set(item.property_id,value)}}
+  for(const item of marketResult.data||[])if(!latestMarkets.has(item.property_id))latestMarkets.set(item.property_id,item);
+ }
  window.loraProperties=data;
  $("kpiProperties").textContent=String(data.length);
  $("kpiShortlisted").textContent=String(data.filter(p=>["shortlisted","negotiation","due_diligence","agreement_checks"].includes(p.pipeline_stage)).length);
@@ -340,14 +350,31 @@ async function loadProperties(){
  if(!data.length){list.innerHTML='<div class="empty-state">No properties saved yet. Run a saved search or capture a property above.</div>';status("propertyStatus","");return}
  const scored=data.map(p=>{
   let score=0;const reasons=[];const gaps=[];
+  const assessment=latestAnalyses.get(p.id)?.realistic||latestAnalyses.get(p.id)?.latest;
+  const marketEvidence=latestMarkets.get(p.id);
+  const projection=marketEvidence?.property_estimate||{};
+  const providerConfidence=String(projection.confidence||"").toLowerCase();
+  const comparableCount=Number(projection.comps?.listings_sampled||0);
+  const marketGrade=Number(marketEvidence?.market_data?.grade?.score_0_100||0);
   if(p.bedrooms===2){score+=25;reasons.push("2-bed target")}else if(p.bedrooms===1){score+=18;reasons.push("1-bed option")}else if(p.bedrooms===3){score+=20;reasons.push("3-bed option")}else if(p.bedrooms==null){gaps.push("bedroom count missing")}else{score+=10;gaps.push("outside priority bedroom range")}
   if(p.property_type==="apartment"){score+=15;reasons.push("apartment")}else if(p.property_type==="house"){score+=9;reasons.push("house")}
   if(Number(p.monthly_rent)>0){score+=15;reasons.push("rent supplied")}else gaps.push("monthly rent missing");
   if(p.area||p.postcode){score+=10;reasons.push("location supplied")}else gaps.push("location needs verification");
   if(p.permission_status==="confirmed"){score+=35;reasons.push("permission marked confirmed")}else if(p.permission_status==="advertised"){score+=10;gaps.push("advertised status is not written permission")}else if(p.permission_status==="refused"){gaps.push("permission refused");score=Math.min(score,10)}else gaps.push("written short-let permission unconfirmed");
+  if(assessment){
+   if(Number(assessment.monthly_profit)>0){score+=Math.min(15,Math.max(0,Number(assessment.monthly_profit)/100));reasons.push("positive modelled monthly profit")}
+   else if(Number(assessment.monthly_profit)<=0){score-=10;gaps.push("latest realistic scenario is not profitable")}
+   if(Number(assessment.break_even_occupancy)>75)gaps.push("high break-even occupancy");
+   if(Number(assessment.roi_percent)>0)score+=Math.min(8,Number(assessment.roi_percent)/10);
+  }else gaps.push("investment scenario not yet modelled");
+  if(marketEvidence){
+   if(providerConfidence==="high")score+=8;else if(providerConfidence==="medium")score+=4;else gaps.push("low or missing provider confidence");
+   if(comparableCount>=20)score+=6;else if(comparableCount>0)score+=3;else gaps.push("no comparable sample disclosed");
+   if(marketGrade>=70)score+=5;else if(marketGrade>0&&marketGrade<45)score-=5;
+  }else gaps.push("PMI short-let evidence not yet retrieved");
   if(p.listing_status!=="active")gaps.push("listing status is "+p.listing_status);
-  score=Math.max(0,Math.min(100,score));if(p.permission_status!=="confirmed")score=Math.min(score,49);
-  return {...p,screenScore:score,screenReasons:reasons,screenGaps:gaps};
+  score=Math.max(0,Math.min(100,score));if(p.permission_status!=="confirmed")score=Math.min(score,49);if(p.permission_status==="refused")score=0;
+  return {...p,assessment,marketEvidence,screenScore:Math.round(score),screenReasons:reasons,screenGaps:gaps};
  }).sort((a,b)=>b.screenScore-a.screenScore);
  const query=($("propertyFilter")?.value||"").trim().toLowerCase(),stage=($("stageFilter")?.value||""),permission=($("permissionFilter")?.value||"");
  const visible=scored.filter(p=>{
