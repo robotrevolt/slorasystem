@@ -266,6 +266,7 @@ async function handleApi(
       scopedWorkspaceId = workspaceId;
     }
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+    if (!supabaseUrl || !serviceKey) return send(res, 503, JSON.stringify({ error: "monitoring_not_configured" }));
     const dbHeaders: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json", Accept: "application/json" };
     // New sb_secret keys are opaque API keys, not JWTs. Sending one as a
     // bearer token makes PostgREST reject the request; the apikey header is
