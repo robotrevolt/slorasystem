@@ -56,9 +56,9 @@ input,select{background:#11140f;border-color:#3b4235}input:focus,select:focus{bo
 <header><div class="brand">LORA<span>LOCATING</span></div><div class="pill">PRIVATE INVESTMENT WORKSPACE</div></header>
 <section class="hero"><div class="eyebrow">Property sourcing intelligence</div><h1>Find the right property.<br><span style="color:var(--gold)">Make the numbers work.</span></h1><p class="lead">A private workspace for sourcing, assessing and managing rental-arbitrage opportunities across Greater Manchester.</p></section>
 <section class="panel" id="authPanel">
-<h2>Sign in to LoraLocating</h2><p class="muted">Enter your email and we’ll send you a secure sign-in link. No password needed.</p>
-<form id="loginForm"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com"><button class="primary" id="sendLink" type="submit">Send sign-in link</button></form>
-<p class="note">Use an email address you can access. The link will return you to this workspace.</p><div class="status" id="authStatus" role="status" aria-live="polite"></div>
+<h2>Welcome back</h2><p class="muted">Sign in to your private LoraLocating workspace.</p>
+<form id="loginForm"><label for="username">Username</label><input id="username" type="text" autocomplete="username" required placeholder="Username"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="Password"><button class="primary" id="signIn" type="submit">Sign in</button></form>
+<p class="note">Private access for the LoraLocating workspace.</p><div class="status" id="authStatus" role="status" aria-live="polite"></div>
 </section>
 <section class="panel workspace hidden" id="workspacePanel">
 <div class="workspace-head"><div><div class="eyebrow">Your workspace</div><h2 id="welcome">Welcome</h2><p class="muted" id="accountEmail"></p></div><button class="secondary" id="signOut" type="button">Sign out</button></div>
@@ -172,24 +172,26 @@ let supabase=null;
 try{
  const response=await fetch("/api/config",{cache:"no-store"});
  const config=await response.json();
- if(!config.supabaseConfigured) throw new Error("Supabase is not configured on the server yet.");
- supabase=createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-}catch(error){$("sendLink").disabled=true;status("authStatus",error.message,true)}
+ if(!config.supabaseConfigured) throw new Error("Workspace authentication is not configured.");
+ supabase=createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+}catch(error){$("signIn").disabled=true;status("authStatus",error.message,true)}
 $("loginForm").addEventListener("submit",async(event)=>{
  event.preventDefault();if(!supabase)return;
- const button=$("sendLink");button.disabled=true;status("authStatus","Sending your secure sign-in link…");
+ const button=$("signIn"),username=$("username").value.trim().toLowerCase(),password=$("password").value;
+ if(username!=="staylora"){status("authStatus","Incorrect username or password.",true);return}
+ button.disabled=true;status("authStatus","Signing in…");
  try{
-  const {error}=await supabase.auth.signInWithOtp({email:$("email").value.trim(),options:{emailRedirectTo:location.origin+"/app"}});
+  const {error}=await supabase.auth.signInWithPassword({email:"osadpaul2@gmail.com",password});
   if(error)throw error;
-  status("authStatus","Check your inbox. Open the link on this device to sign in.");
- }catch(error){status("authStatus",error.message,true)}finally{button.disabled=false}
+  $("password").value="";
+ }catch(error){status("authStatus",/invalid login credentials/i.test(error.message)?"Incorrect username or password.":error.message,true)}finally{button.disabled=false}
 });
 async function showSession(session){
  if(!session){authPanel.classList.remove("hidden");workspacePanel.classList.add("hidden");return}
  workspacePreferenceKey="loralocating.activeWorkspace."+session.user.id;
  currentUserId=session.user.id;
  authPanel.classList.add("hidden");workspacePanel.classList.remove("hidden");
- $("accountEmail").textContent=session.user.email||"Signed in";
+ $("accountEmail").textContent="Signed in as staylora";
  $("welcome").textContent="Your LoraLocating workspace";
  await loadWorkspaces();
 }
