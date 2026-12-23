@@ -242,10 +242,29 @@ async function handleApi(
     const supplied = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "").trim();
     const a = Buffer.from(expected);
     const b = Buffer.from(supplied);
-    if (!expected || a.length !== b.length || !timingSafeEqual(a, b)) {
-      return send(res, 401, JSON.stringify({ error: "unauthorized" }));
-    }
+    const systemAuthorized = Boolean(expected && a.length === b.length && timingSafeEqual(a, b));
     const supabaseUrl = process.env.SUPABASE_URL ?? "";
+    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? "";
+    let scopedWorkspaceId = "";
+    if (!systemAuthorized) {
+      const workspaceId = String(body.workspaceId ?? "");
+      if (!supplied || !workspaceId || !supabaseUrl || !publishableKey) {
+        return send(res, 401, JSON.stringify({ error: "unauthorized" }));
+      }
+      const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: { apikey: publishableKey, Authorization: `Bearer ${supplied}` },
+      });
+      if (!userResponse.ok) return send(res, 401, JSON.stringify({ error: "Your sign-in has expired. Please sign in again." }));
+      const user = await userResponse.json() as { id?: string };
+      if (!user.id) return send(res, 401, JSON.stringify({ error: "Could not verify your sign-in." }));
+      const memberUrl = new URL(`${supabaseUrl}/rest/v1/workspace_members`);
+      memberUrl.search = new URLSearchParams({ select: "workspace_id", workspace_id: `eq.${workspaceId}`, user_id: `eq.${user.id}`, limit: "1" }).toString();
+      const memberResponse = await fetch(memberUrl, { headers: { apikey: publishableKey, Authorization: `Bearer ${supplied}`, Accept: "application/json" } });
+      if (!memberResponse.ok) return send(res, 403, JSON.stringify({ error: "Could not verify workspace access." }));
+      const memberships = await memberResponse.json() as Array<{ workspace_id: string }>;
+      if (!memberships.length) return send(res, 403, JSON.stringify({ error: "You do not have access to this workspace." }));
+      scopedWorkspaceId = workspaceId;
+    }
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
     if (!supabaseUrl || !serviceKey) return send(res, 503, JSON.stringify({ error: "monitoring_not_configured" }));
     const dbHeaders: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json", Accept: "application/json" };
@@ -273,7 +292,9 @@ async function handleApi(
       if (!response.ok) throw new Error(`Supabase ${table} update failed (${response.status})`);
       return await response.json() as Array<Record<string,any>>;
     };
-    const searches = await getRows("saved_searches", {select:"id,workspace_id,name,locations,min_beds,max_beds,min_rent,max_rent,property_types,enabled",enabled:"eq.true",order:"created_at.asc"});
+    const searchParams: Record<string,string> = {select:"id,workspace_id,name,locations,min_beds,max_beds,min_rent,max_rent,property_types,enabled",enabled:"eq.true",order:"created_at.asc"};
+    if (scopedWorkspaceId) searchParams.workspace_id = `eq.${scopedWorkspaceId}`;
+    const searches = await getRows("saved_searches", searchParams);
     let searchesRun=0, listingsSeen=0, newListings=0, priceChanges=0, locationsFailed=0;
     const errors: string[] = [];
     for (const saved of searches) {
@@ -318,7 +339,7 @@ async function handleApi(
               priceChanges++;
             }
           }else{
-            const inserted=await postRow("properties",{workspace_id:workspaceId,source_name:String(row.portal??"unknown"),source_listing_id:String(row.id??""),source_url:row.url,address:row.address??"Address not supplied",area:null,postcode:null,property_type:row.kind==="flat"?"apartment":["terraced","semi-detached","detached","bungalow"].includes(row.kind??"")?"house":"other",bedrooms:row.bedrooms??null,monthly_rent:rent,description:null,image_urls:row.image?[row.image]:[],permission_status:"unconfirmed",pipeline_stage:"discovered",last_verified_at:new Date().toISOString(),listing_status:"active"});
+            const inserted=await postRow("properties",{workspace_id:workspaceId,source_name:String(row.portal??"unknown"),source_listing_id:String(row.id??row.url),source_url:row.url,address:row.address??"Address not supplied",area:null,postcode:row.address?extractPostcode(row.address)??null:null,property_type:row.kind==="flat"?"apartment":["terraced","semi-detached","detached","bungalow"].includes(row.kind??"")?"house":"other",bedrooms:row.bedrooms??null,monthly_rent:rent,description:row.description??null,image_urls:row.image?[row.image]:[],permission_status:"unconfirmed",pipeline_stage:"discovered",last_verified_at:new Date().toISOString(),listing_status:"active"});
             const propertyId=inserted[0]?.id;
             if(propertyId)await postRow("pipeline_events",{workspace_id:workspaceId,property_id:propertyId,event_type:"monitor_new_listing",note:`Found by saved search “${String(saved.name)}”. Availability and landlord permission are unverified. Source: ${row.url}`});
             newListings++;
@@ -502,7 +523,7 @@ async function handleApi(
         property_type: row.kind === "flat" ? "apartment" : ["terraced","semi-detached","detached","bungalow"].includes(row.kind ?? "") ? "house" : "other",
         bedrooms: row.bedrooms ?? null,
         monthly_rent: row.rentPeriod === "pw" ? Number(row.price) * 52 / 12 : Number(row.price),
-        description: null,
+        description: row.description ?? null,
         image_urls: row.image ? [row.image] : [],
         permission_status: "unconfirmed",
         pipeline_stage: "discovered",
@@ -626,11 +647,11 @@ async function handleApi(
         const detail=(await propertyUpdate.text()).slice(0,300);
         return send(res,502,JSON.stringify({error:`The verified address could not be saved, so no paid estimate was requested: ${detail}`}));
       }
-      const market = await pmiGet("/str/market", { outcode, bedrooms:String(property.bedrooms), include:"summary,historical,grade" });
+      const market = await pmiGet("/str/market", { outcode, bedrooms:String(property.bedrooms), include:"summary,historical,supply,ratings,by_bedrooms,by_listing_type,by_price_tier,demand,grade" });
       const estimate = await pmiPost("/valuations/str-estimate", {
         uprn:String(match.uprn), bedrooms:Number(property.bedrooms),
         property_type:property.property_type === "house" ? "house" : "apartment",
-        finish_quality:"average", include_comparables:false
+        finish_quality:"average", include_comparables:true
       });
       const snapshot = {
         workspace_id:workspaceId, property_id:property.id, provider:"property_market_intel",
@@ -755,6 +776,11 @@ function searchRow(f: FederatedListing) {
     address: f.primary.address,
     url: f.primary.url,
     image: f.primary.imageUrls[0],
+    description: [
+      f.primary.description,
+      f.primary.agent ? "Portal-listed agent (not necessarily the landlord): " + f.primary.agent.name + (f.primary.agent.branch ? " · " + f.primary.agent.branch : "") + (f.primary.agent.phone ? " · " + f.primary.agent.phone : "") : undefined,
+    ].filter(Boolean).join("\n\n") || undefined,
+    agent: f.primary.agent,
     seenOn: f.portalListings.map((p) => ({ portal: p.portal, price: p.price, url: p.url })),
     pricePerSqft: f.pricePerSqft,
     floorAreaSqm: f.primary.floorAreaSqm ?? f.property?.attributes?.epc?.floorAreaSqm,

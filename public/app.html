@@ -27,6 +27,28 @@ button:disabled{opacity:.5;cursor:wait}.primary{width:100%;margin-top:14px}.seco
 .tile{border:1px solid var(--line);background:#22221d;border-radius:12px;padding:18px}.tile strong{display:block;font-size:15px}.tile small{color:var(--muted)}
 input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 @media(max-width:600px){main{width:calc(100% - 28px);padding-top:22px}.hero{padding-top:42px}.panel{padding:20px}}
+/* LoraLocating workspace v2 */
+:root{--bg:#10110f;--panel:#191b17;--panel2:#20231d;--line:#30352b;--text:#f3f4ed;--muted:#a4aa9a;--gold:#d5b56f;--danger:#e39b91;--green:#a6c69a}
+body{background:radial-gradient(ellipse at 78% -8%,#373321 0,transparent 34%),linear-gradient(180deg,#11130f,#0d0f0d)}
+main{width:min(1180px,calc(100% - 48px));padding:26px 0 80px}
+header{padding-bottom:17px}.brand{font-size:17px;letter-spacing:.11em}.pill{background:#d5b56f12;border-color:#806b3e;color:#e4c984}
+.hero{padding:34px 0 22px}.hero h1{font-size:clamp(34px,4.8vw,54px);max-width:780px}.lead{max-width:720px}
+.panel{max-width:none;background:linear-gradient(145deg,#1b1e18,#171914);border-color:#35392f;border-radius:18px;padding:26px;box-shadow:0 22px 70px #0005}
+.workspace{max-width:none}.workspace-head{padding:4px 0 12px}.workspace-head h2{font-size:24px;margin:5px 0}.section{border-color:#30352b}
+.tile{background:linear-gradient(145deg,#20241d,#191c17);border-color:#343a30;min-height:90px}.tile small{display:block;margin-top:6px;line-height:1.4}
+.property-row{background:#171a15;border-color:#30362d;border-radius:13px;padding:17px;transition:border-color .16s,transform .16s}.property-row:hover{border-color:#78663e;transform:translateY(-1px)}
+button{font-family:inherit;font-weight:700;transition:filter .15s,transform .15s}button:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}.secondary{background:#252a22;border-color:#42483a}
+input,select{background:#11140f;border-color:#3b4235}input:focus,select:focus{border-color:var(--gold);outline:2px solid #d5b56f20}
+.workspace-nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 4px}.workspace-nav button{padding:9px 13px;font-size:12px}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0 4px}.kpi{background:#1b1e18;border:1px solid #33392f;border-radius:13px;padding:16px}.kpi-label{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}.kpi-value{font-size:27px;font-weight:650;letter-spacing:-.04em;margin-top:6px}.kpi-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.toolbar{display:grid;grid-template-columns:minmax(180px,1.5fr) minmax(140px,1fr) minmax(130px,.8fr);gap:10px;margin:14px 0}.toolbar input,.toolbar select{margin:0}
+.property-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}.property-actions select{max-width:220px;padding:9px 10px;border-radius:8px;color:var(--text)}
+.tag.good{color:var(--green);border-color:#526b4d}.tag.warn{color:#e6c27d;border-color:#78633c}.tag.bad{color:#e39b91;border-color:#76504a}
+.workspace-nav button.active{background:var(--gold);color:#17170f;border-color:var(--gold)}
+.empty-state{border:1px dashed #42483a;border-radius:12px;padding:24px;color:var(--muted);text-align:center}
+@media(max-width:760px){main{width:calc(100% - 28px)}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar{grid-template-columns:1fr}.hero{padding-top:28px}}
+@media(max-width:440px){.kpi{padding:12px}.kpi-value{font-size:23px}.panel{padding:17px}.workspace-head{align-items:flex-start}}
+
 </style>
 </head>
 <body>
@@ -40,22 +62,44 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
 </section>
 <section class="panel workspace hidden" id="workspacePanel">
 <div class="workspace-head"><div><div class="eyebrow">Your workspace</div><h2 id="welcome">Welcome</h2><p class="muted" id="accountEmail"></p></div><button class="secondary" id="signOut" type="button">Sign out</button></div>
-<div id="workspaceList"><label for="workspaceSelect">Choose workspace</label><select id="workspaceSelect" aria-label="Choose workspace"></select><button class="secondary" id="showCreateWorkspace" type="button" style="margin:12px 0 0">Create another workspace</button></div>
-<div class="section hidden" id="propertySection"><div class="eyebrow">Sourcing workspace</div><h2>Capture a property</h2><p class="muted">Add a listing manually and keep its source link and permission status attached.</p><form id="propertyForm"><div class="form-grid"><div class="full"><label for="propertyAddress">Address or listing title</label><input id="propertyAddress" required maxlength="240" placeholder="e.g. 2-bed apartment, Deansgate"></div><div><label for="propertyArea">Area</label><input id="propertyArea" maxlength="120" placeholder="Manchester city centre"></div><div><label for="propertyPostcode">Postcode</label><input id="propertyPostcode" maxlength="12" placeholder="M1 1AA"></div><div><label for="propertyRent">Monthly rent (£)</label><input id="propertyRent" type="number" min="0" step="0.01" required placeholder="1200"></div><div><label for="propertyBeds">Bedrooms</label><input id="propertyBeds" type="number" min="0" max="20" step="1" placeholder="2"></div><div><label for="propertyType">Property type</label><select id="propertyType"><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="other">Other</option></select></div><div><label for="permissionStatus">Short-let permission</label><select id="permissionStatus"><option value="unconfirmed">Not confirmed (including verbal indication only)</option><option value="advertised">Advertised as short-let</option><option value="confirmed">Written permission confirmed</option><option value="refused">Refused</option></select></div><div class="full"><label for="propertyUrl">Original listing URL</label><input id="propertyUrl" type="url" required placeholder="https://…"></div><div class="full"><label for="propertyDescription">Notes</label><input id="propertyDescription" maxlength="2000" placeholder="Agent details, condition, restrictions…"></div></div><button class="primary" id="saveProperty" type="submit">Save property</button></form><div class="status" id="propertyStatus" role="status" aria-live="polite"></div><div class="section"><div class="workspace-head"><h2>Saved properties</h2><button class="secondary" id="refreshProperties" type="button">Refresh</button></div><div class="property-list" id="propertyList"></div></div></div>
+<div id="workspaceList"><label for="workspaceSelect">Choose workspace</label><select id="workspaceSelect" aria-label="Choose workspace"></select><button class="secondary" id="showCreateWorkspace" type="button" style="margin:12px 0 0">Create another workspace</button></div><div class="workspace-nav" id="workspaceNav">
+<button type="button" class="secondary active" data-scroll-to="overviewSection">Overview</button>
+<button type="button" class="secondary" data-scroll-to="propertySection">Properties</button>
+<button type="button" class="secondary" data-scroll-to="savedSearchSection">Sourcing</button>
+<button type="button" class="secondary" data-scroll-to="analystSection">Investment analysis</button>
+</div>
+<div class="section" id="overviewSection" style="margin-top:12px;padding-top:18px">
+<div class="workspace-head"><div><div class="eyebrow">Portfolio snapshot</div><h2>Opportunity overview</h2><p class="muted">A live summary of the properties saved in this workspace.</p></div><button class="secondary" id="refreshDashboard" type="button">Refresh workspace</button></div>
+<div class="kpi-grid">
+<div class="kpi"><div class="kpi-label">Properties tracked</div><div class="kpi-value" id="kpiProperties">—</div><div class="kpi-sub">Saved opportunities</div></div>
+<div class="kpi"><div class="kpi-label">Shortlisted</div><div class="kpi-value" id="kpiShortlisted">—</div><div class="kpi-sub">In active consideration</div></div>
+<div class="kpi"><div class="kpi-label">Marked permission confirmed</div><div class="kpi-value" id="kpiPermission">—</div><div class="kpi-sub">Written evidence still required</div></div>
+<div class="kpi"><div class="kpi-label">Average asking rent</div><div class="kpi-value" id="kpiRent">—</div><div class="kpi-sub">Across saved listings with rent</div></div>
+</div>
+<p class="note">Screening scores are prioritisation aids, not investment recommendations. No property should progress to operation without verified landlord and any required building/freeholder consent.</p>
+</div>
+<div class="section hidden" id="propertySection"><div class="eyebrow">Sourcing workspace</div><h2>Capture a property</h2><p class="muted">Add a listing manually and keep its source link and permission status attached.</p><form id="propertyForm"><div class="form-grid"><div class="full"><label for="propertyAddress">Address or listing title</label><input id="propertyAddress" required maxlength="240" placeholder="e.g. 2-bed apartment, Deansgate"></div><div><label for="propertyArea">Area</label><input id="propertyArea" maxlength="120" placeholder="Manchester city centre"></div><div><label for="propertyPostcode">Postcode</label><input id="propertyPostcode" maxlength="12" placeholder="M1 1AA"></div><div><label for="propertyRent">Monthly rent (£)</label><input id="propertyRent" type="number" min="0" step="0.01" required placeholder="1200"></div><div><label for="propertyBeds">Bedrooms</label><input id="propertyBeds" type="number" min="0" max="20" step="1" placeholder="2"></div><div><label for="propertyType">Property type</label><select id="propertyType"><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="other">Other</option></select></div><div><label for="permissionStatus">Short-let permission</label><select id="permissionStatus"><option value="unconfirmed">Not confirmed (including verbal indication only)</option><option value="advertised">Advertised as short-let</option><option value="refused">Refused</option></select></div><div class="full"><label for="propertyUrl">Original listing URL</label><input id="propertyUrl" type="url" required placeholder="https://…"></div><div class="full"><label for="propertyDescription">Notes</label><input id="propertyDescription" maxlength="2000" placeholder="Agent details, condition, restrictions…"></div></div><button class="primary" id="saveProperty" type="submit">Save property</button></form><div class="status" id="propertyStatus" role="status" aria-live="polite"></div><div class="section"><div class="workspace-head"><h2>Saved properties</h2><button class="secondary" id="refreshProperties" type="button">Refresh</button></div><div class="toolbar">
+<input id="propertyFilter" type="search" placeholder="Search address, area or postcode" aria-label="Search saved properties">
+<select id="stageFilter" aria-label="Filter by pipeline stage"><option value="">All pipeline stages</option><option value="discovered">Discovered</option><option value="under_review">Under review</option><option value="shortlisted">Shortlisted</option><option value="landlord_contacted">Landlord contacted</option><option value="permission_pending">Permission pending</option><option value="viewing_scheduled">Viewing scheduled</option><option value="viewing_completed">Viewing completed</option><option value="negotiation">Negotiation</option><option value="due_diligence">Due diligence</option><option value="agreement_checks">Agreement checks</option><option value="signed">Signed</option><option value="onboarded">Onboarded</option><option value="rejected">Rejected</option><option value="withdrawn">Withdrawn</option></select>
+<select id="permissionFilter" aria-label="Filter by permission"><option value="">All permission statuses</option><option value="unconfirmed">Unconfirmed</option><option value="advertised">Advertised only</option><option value="confirmed">Written permission confirmed</option><option value="refused">Refused</option></select>
+</div><div class="property-list" id="propertyList"></div></div></div>
 <div class="section hidden" id="savedSearchSection">
 <div class="eyebrow">Automated sourcing setup</div><h2>Saved searches</h2>
-<p class="muted">Save target areas and rental criteria. These are stored now; scheduled collection will be connected in a later release.</p>
+<p class="muted">Save target areas and rental criteria, then run a search when you choose. The interval is a planning preference only; automatic scheduled collection is not active yet.</p>
 <form id="savedSearchForm"><div class="form-grid">
 <div><label for="searchName">Search name</label><input id="searchName" maxlength="100" required placeholder="e.g. Manchester 2-bed apartments"></div>
 <div><label for="searchLocations">Areas (comma separated)</label><input id="searchLocations" maxlength="500" required placeholder="Manchester city centre, Salford"></div>
 <div><label for="searchMinBeds">Minimum bedrooms</label><input id="searchMinBeds" type="number" min="0" max="20" step="1" value="1"></div>
-<div><label for="searchMaxBeds">Maximum bedrooms</label><input id="searchMaxBeds" type="number" min="0" max="20" step="1" value="3"></div>
+<div><label for="searchMaxBeds">Maximum bedrooms</label><input id="searchMaxBeds" type="number" min="0" max="20" step="1" value="2"></div>
 <div><label for="searchMinRent">Minimum monthly rent (£)</label><input id="searchMinRent" type="number" min="0" step="50" placeholder="0"></div>
 <div><label for="searchMaxRent">Maximum monthly rent (£)</label><input id="searchMaxRent" type="number" min="0" step="50" placeholder="1800"></div>
 <div><label for="searchTypes">Property types (comma separated)</label><input id="searchTypes" maxlength="200" value="apartment, house"></div>
-<div><label for="searchCadence">Planned search interval (hours)</label><input id="searchCadence" type="number" min="1" max="168" step="1" value="12"></div>
+<div><label for="searchCadence">Preferred interval (hours, not scheduled)</label><select id="searchCadence"><option value="6">6 hours</option><option value="12" selected>12 hours</option><option value="24">24 hours</option><option value="48">48 hours</option></select></div>
 </div><button class="primary" id="saveSearch" type="submit">Save search criteria</button></form>
-<div class="status" id="savedSearchStatus" role="status" aria-live="polite"></div><div id="savedSearchList" class="property-list"></div>
+<div class="section" id="monitoringPanel">
+<div class="workspace-head"><div><h3>Listing monitor</h3><p class="muted">Re-run enabled searches, save newly discovered rentals and record asking-rent changes. This is an on-demand check, not an automatic schedule.</p></div><button class="secondary" id="runMonitor" type="button">Run monitor now</button></div>
+<div class="status" id="monitorStatus" role="status" aria-live="polite"></div>
+</div><div class="status" id="savedSearchStatus" role="status" aria-live="polite"></div><div id="savedSearchList" class="property-list"></div>
 </div>
 <div class="section hidden" id="analystSection">
 <div class="eyebrow">Property intelligence</div><h2 id="analystTitle">Property Analyst</h2>
@@ -76,20 +120,41 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
 </div>
 <div class="section" style="margin-top:14px">
 <h3>Conservative scenario</h3><p class="muted">Enter cautious, evidence-based assumptions for a weaker trading month.</p>
-<div class="form-grid"><div><label for="conservativeNightly">Nightly rate (£)</label><input id="conservativeNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="conservativeOccupancy">Occupancy (%)</label><input id="conservativeOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 45"></div><div class="full"><label for="conservativeCosts">Other monthly costs (£)</label><input id="conservativeCosts" type="number" min="0" step="1" placeholder="All operating costs except rent"></div></div>
+<div class="form-grid"><div><label for="conservativeNightly">Nightly rate (£)</label><input id="conservativeNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="conservativeOccupancy">Occupancy (%)</label><input id="conservativeOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 45"></div><div class="full"><div class="eyebrow" style="margin:8px 0">Monthly operating costs · excluding rent</div><p class="note">Enter monthly averages for this scenario. Leave a category at £0 only if it genuinely does not apply.</p></div>
+<div><label for="conservativeUtilities">Utilities & energy (£)</label><input id="conservativeUtilities" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="conservativeCleaning">Cleaning & laundry (£)</label><input id="conservativeCleaning" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="conservativePlatform">Platform / payment fees (£)</label><input id="conservativePlatform" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="conservativeInsurance">Insurance (£)</label><input id="conservativeInsurance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="conservativeRates">Council tax / business rates (£)</label><input id="conservativeRates" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="conservativeMaintenance">Maintenance, internet & other (£)</label><input id="conservativeMaintenance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div class="full"><div class="property-meta" id="conservativeCostTotal">Other monthly costs total: £0</div></div></div>
 </div>
 <div class="section" style="margin-top:14px">
 <h3>Realistic scenario</h3><p class="muted">Your best estimate, supported by local comparable listings and cost research.</p>
-<div class="form-grid"><div><label for="realisticNightly">Nightly rate (£)</label><input id="realisticNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="realisticOccupancy">Occupancy (%)</label><input id="realisticOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 60"></div><div class="full"><label for="realisticCosts">Other monthly costs (£)</label><input id="realisticCosts" type="number" min="0" step="1" placeholder="All operating costs except rent"></div></div>
+<div class="form-grid"><div><label for="realisticNightly">Nightly rate (£)</label><input id="realisticNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="realisticOccupancy">Occupancy (%)</label><input id="realisticOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 60"></div><div class="full"><div class="eyebrow" style="margin:8px 0">Monthly operating costs · excluding rent</div><p class="note">Enter monthly averages for this scenario. Leave a category at £0 only if it genuinely does not apply.</p></div>
+<div><label for="realisticUtilities">Utilities & energy (£)</label><input id="realisticUtilities" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="realisticCleaning">Cleaning & laundry (£)</label><input id="realisticCleaning" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="realisticPlatform">Platform / payment fees (£)</label><input id="realisticPlatform" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="realisticInsurance">Insurance (£)</label><input id="realisticInsurance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="realisticRates">Council tax / business rates (£)</label><input id="realisticRates" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="realisticMaintenance">Maintenance, internet & other (£)</label><input id="realisticMaintenance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div class="full"><div class="property-meta" id="realisticCostTotal">Other monthly costs total: £0</div></div></div>
 </div>
 <div class="section" style="margin-top:14px">
 <h3>Optimistic scenario</h3><p class="muted">An upside case, not a target or promise.</p>
-<div class="form-grid"><div><label for="optimisticNightly">Nightly rate (£)</label><input id="optimisticNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="optimisticOccupancy">Occupancy (%)</label><input id="optimisticOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 75"></div><div class="full"><label for="optimisticCosts">Other monthly costs (£)</label><input id="optimisticCosts" type="number" min="0" step="1" placeholder="All operating costs except rent"></div></div>
+<div class="form-grid"><div><label for="optimisticNightly">Nightly rate (£)</label><input id="optimisticNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="optimisticOccupancy">Occupancy (%)</label><input id="optimisticOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 75"></div><div class="full"><div class="eyebrow" style="margin:8px 0">Monthly operating costs · excluding rent</div><p class="note">Enter monthly averages for this scenario. Leave a category at £0 only if it genuinely does not apply.</p></div>
+<div><label for="optimisticUtilities">Utilities & energy (£)</label><input id="optimisticUtilities" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="optimisticCleaning">Cleaning & laundry (£)</label><input id="optimisticCleaning" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="optimisticPlatform">Platform / payment fees (£)</label><input id="optimisticPlatform" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="optimisticInsurance">Insurance (£)</label><input id="optimisticInsurance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="optimisticRates">Council tax / business rates (£)</label><input id="optimisticRates" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div><label for="optimisticMaintenance">Maintenance, internet & other (£)</label><input id="optimisticMaintenance" type="number" min="0" step="1" placeholder="Monthly average"></div>
+<div class="full"><div class="property-meta" id="optimisticCostTotal">Other monthly costs total: £0</div></div></div>
 </div>
 <div class="form-grid"><div class="full"><label for="analystStartup">Estimated one-off startup costs (£)</label><input id="analystStartup" type="number" min="0" step="1" placeholder="Furnishing, deposit, setup etc."></div><div class="full"><label for="analystEvidence">Evidence and assumptions</label><input id="analystEvidence" maxlength="1200" placeholder="Add comparable listings, agent confirmation, cost sources or research links"></div></div>
 <button class="primary" id="runAnalysis" type="button">Calculate all three scenarios</button>
 <div class="status" id="analystStatus" role="status" aria-live="polite"></div>
-<div id="analystResults" class="hidden"></div>
+<div id="analystResults" class="hidden"></div><div class="section" id="analysisHistory"><h3>Saved assessment history</h3><p class="muted">Previous scenario runs for this property.</p><div id="analysisHistoryList" class="property-list"><div class="empty-state">Select a property to view its saved assessments.</div></div></div>
 </div>
 <div id="createArea" class="hidden"><label for="workspaceName">Workspace name</label><input id="workspaceName" maxlength="80" value="LoraLocating"><button class="primary" id="createWorkspace" type="button">Create workspace</button></div>
 <div class="status" id="workspaceStatus" role="status" aria-live="polite"></div>
@@ -182,7 +247,7 @@ async function loadSavedSearches(){
   const title=document.createElement("strong");title.textContent=search.name;
   const tag=document.createElement("span");tag.className="tag";tag.textContent=search.enabled?"Enabled":"Paused";top.append(title,tag);
   const details=document.createElement("div");details.className="property-meta";
-  details.textContent=[(search.locations||[]).join(", "),search.min_beds==null?"Any beds":search.min_beds+"–"+(search.max_beds??"any")+" beds",search.min_rent==null&&search.max_rent==null?"Any rent":"£"+(search.min_rent??0)+"–£"+(search.max_rent??"any")+"/month",(search.property_types||[]).join(", "),"Every "+search.cadence_hours+" hours (planned)"].filter(Boolean).join(" · ");
+  details.textContent=[(search.locations||[]).join(", "),search.min_beds==null?"Any beds":search.min_beds+"–"+(search.max_beds??"any")+" beds",search.min_rent==null&&search.max_rent==null?"Any rent":"£"+(search.min_rent??0)+"–£"+(search.max_rent??"any")+"/month",(search.property_types||[]).join(", "),"Preferred interval: every "+search.cadence_hours+" hours (not scheduled)"].filter(Boolean).join(" · ");
   const actions=document.createElement("div");actions.style.display="flex";actions.style.gap="8px";actions.style.marginTop="10px";
   const toggle=document.createElement("button");toggle.type="button";toggle.className="secondary";toggle.textContent=search.enabled?"Pause search":"Enable search";toggle.dataset.toggleSearch=search.id;toggle.dataset.enabled=String(search.enabled);
   const run=document.createElement("button");run.type="button";run.className="secondary";run.textContent="Run search";run.dataset.runSearch=search.id;run.disabled=!search.enabled;
@@ -199,7 +264,7 @@ $("savedSearchForm").addEventListener("submit",async(event)=>{
  if(minBeds!==null&&maxBeds!==null&&minBeds>maxBeds){status("savedSearchStatus","Minimum bedrooms cannot exceed maximum bedrooms.",true);button.disabled=false;return}
  if(minRent!==null&&maxRent!==null&&minRent>maxRent){status("savedSearchStatus","Minimum rent cannot exceed maximum rent.",true);button.disabled=false;return}
  const record={workspace_id:activeWorkspaceId,name:$("searchName").value.trim(),locations:$("searchLocations").value.split(",").map(x=>x.trim()).filter(Boolean),min_beds:minBeds,max_beds:maxBeds,min_rent:minRent,max_rent:maxRent,property_types:$("searchTypes").value.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean),enabled:true,cadence_hours:Number($("searchCadence").value),created_by:currentUserId};
- try{const {error}=await supabase.from("saved_searches").insert(record);if(error)throw error;$("savedSearchForm").reset();$("searchMinBeds").value="1";$("searchMaxBeds").value="3";$("searchTypes").value="apartment, house";$("searchCadence").value="12";status("savedSearchStatus","Search criteria saved.");await loadSavedSearches()}catch(error){status("savedSearchStatus",error.message,true)}finally{button.disabled=false}
+ try{const {error}=await supabase.from("saved_searches").insert(record);if(error)throw error;$("savedSearchForm").reset();$("searchMinBeds").value="1";$("searchMaxBeds").value="2";$("searchTypes").value="apartment, house";$("searchCadence").value="12";status("savedSearchStatus","Search criteria saved.");await loadSavedSearches()}catch(error){status("savedSearchStatus",error.message,true)}finally{button.disabled=false}
 });
 $("savedSearchList").addEventListener("click",async(event)=>{
  const run=event.target.closest("[data-run-search]");
@@ -215,6 +280,22 @@ $("savedSearchList").addEventListener("click",async(event)=>{
   status("savedSearchStatus",payload.count+" matching listings found · "+(payload.autoSaved||0)+" new leads saved automatically. "+(payload.saveErrors?.length?payload.saveErrors.length+" could not be saved.":"All new leads are in your workspace for screening."));
  }catch(error){status("savedSearchStatus",error.message||"Property search failed.",true)}
  finally{run.disabled=false}
+});
+$("runMonitor").addEventListener("click",async()=>{
+ const button=$("runMonitor"),workspaceId=activeWorkspaceId;
+ if(!workspaceId)return;
+ button.disabled=true;status("monitorStatus","Checking enabled saved searches across available portals…");
+ try{
+  const {data:{session}}=await supabase.auth.getSession();
+  if(!session?.access_token)throw new Error("Your sign-in has expired. Please sign in again.");
+  const response=await fetch("/api/monitor",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({workspaceId})});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||"The sourcing monitor could not run.");
+  if(activeWorkspaceId!==workspaceId)return;
+  status("monitorStatus",result.searchesRun+" searches · "+result.listingsSeen+" listings checked · "+result.newListings+" new leads · "+result.priceChanges+" rent changes · "+result.locationsFailed+" location failures"+(result.errors?.length?" · "+result.errors.length+" listing/search errors":"")+". "+result.note);
+  await loadProperties();
+ }catch(error){status("monitorStatus",error.message||"The sourcing monitor could not run.",true)}
+ finally{button.disabled=false}
 });
 function renderSearchResults(payload,searchWorkspaceId){
  const old=$("searchResults");if(old)old.remove();
@@ -247,33 +328,87 @@ $("savedSearchList").addEventListener("click",async(event)=>{
 });
 async function loadProperties(){
  if(!activeWorkspaceId)return;status("propertyStatus","Loading and ranking saved properties…");
- const {data,error}=await supabase.from("properties").select("id,address,area,postcode,property_type,bedrooms,monthly_rent,source_url,permission_status,pipeline_stage,listing_status,created_at").eq("workspace_id",activeWorkspaceId).order("created_at",{ascending:false}).limit(100);
+ const {data,error}=await supabase.from("properties").select("id,address,area,postcode,property_type,bedrooms,monthly_rent,description,source_name,source_url,permission_status,pipeline_stage,listing_status,created_at").eq("workspace_id",activeWorkspaceId).order("created_at",{ascending:false}).limit(100);
  if(error){status("propertyStatus",error.message,true);return}
+ const propertyIds=data.map(p=>p.id);
+ const latestAnalyses=new Map(),latestMarkets=new Map();
+ if(propertyIds.length){
+  const [analysisResult,marketResult]=await Promise.all([
+   supabase.from("property_analyses").select("property_id,scenario,monthly_revenue,monthly_profit,break_even_occupancy,roi_percent,confidence,created_at").eq("workspace_id",activeWorkspaceId).in("property_id",propertyIds).order("created_at",{ascending:false}).limit(500),
+   supabase.from("market_data_snapshots").select("property_id,market_data,property_estimate,retrieved_at").eq("workspace_id",activeWorkspaceId).in("property_id",propertyIds).order("retrieved_at",{ascending:false}).limit(100)
+  ]);
+  for(const item of analysisResult.data||[]){const existing=latestAnalyses.get(item.property_id);if(!existing||item.scenario==="realistic"&&!existing.realistic){const value=latestAnalyses.get(item.property_id)||{};if(item.scenario==="realistic")value.realistic=item;else if(!value.latest)value.latest=item;latestAnalyses.set(item.property_id,value)}}
+  for(const item of marketResult.data||[])if(!latestMarkets.has(item.property_id))latestMarkets.set(item.property_id,item);
+ }
+ window.loraProperties=data;
+ $("kpiProperties").textContent=String(data.length);
+ $("kpiShortlisted").textContent=String(data.filter(p=>["shortlisted","negotiation","due_diligence","agreement_checks"].includes(p.pipeline_stage)).length);
+ $("kpiPermission").textContent=String(data.filter(p=>p.permission_status==="confirmed").length);
+ const rents=data.map(p=>Number(p.monthly_rent)).filter(v=>Number.isFinite(v)&&v>0);
+ $("kpiRent").textContent=rents.length?"£"+Math.round(rents.reduce((a,b)=>a+b,0)/rents.length).toLocaleString("en-GB"):"—";
  const list=$("propertyList");list.replaceChildren();
- if(!data.length){list.textContent="No properties saved yet.";status("propertyStatus","");return}
+ if(!data.length){list.innerHTML='<div class="empty-state">No properties saved yet. Run a saved search or capture a property above.</div>';status("propertyStatus","");return}
  const scored=data.map(p=>{
   let score=0;const reasons=[];const gaps=[];
+  const assessment=latestAnalyses.get(p.id)?.realistic||latestAnalyses.get(p.id)?.latest;
+  const marketEvidence=latestMarkets.get(p.id);
+  const projection=marketEvidence?.property_estimate||{};
+  const providerConfidence=String(projection.confidence||"").toLowerCase();
+  const comparableCount=Number(projection.comps?.listings_sampled||0);
+  const marketGrade=Number(marketEvidence?.market_data?.grade?.score_0_100||0);
   if(p.bedrooms===2){score+=25;reasons.push("2-bed target")}else if(p.bedrooms===1){score+=18;reasons.push("1-bed option")}else if(p.bedrooms===3){score+=20;reasons.push("3-bed option")}else if(p.bedrooms==null){gaps.push("bedroom count missing")}else{score+=10;gaps.push("outside priority bedroom range")}
   if(p.property_type==="apartment"){score+=15;reasons.push("apartment")}else if(p.property_type==="house"){score+=9;reasons.push("house")}
   if(Number(p.monthly_rent)>0){score+=15;reasons.push("rent supplied")}else gaps.push("monthly rent missing");
   if(p.area||p.postcode){score+=10;reasons.push("location supplied")}else gaps.push("location needs verification");
   if(p.permission_status==="confirmed"){score+=35;reasons.push("permission marked confirmed")}else if(p.permission_status==="advertised"){score+=10;gaps.push("advertised status is not written permission")}else if(p.permission_status==="refused"){gaps.push("permission refused");score=Math.min(score,10)}else gaps.push("written short-let permission unconfirmed");
+  if(assessment){
+   if(Number(assessment.monthly_profit)>0){score+=Math.min(15,Math.max(0,Number(assessment.monthly_profit)/100));reasons.push("positive modelled monthly profit")}
+   else if(Number(assessment.monthly_profit)<=0){score-=10;gaps.push("latest realistic scenario is not profitable")}
+   if(Number(assessment.break_even_occupancy)>75)gaps.push("high break-even occupancy");
+   if(Number(assessment.roi_percent)>0)score+=Math.min(8,Number(assessment.roi_percent)/10);
+  }else gaps.push("investment scenario not yet modelled");
+  if(marketEvidence){
+   if(providerConfidence==="high")score+=8;else if(providerConfidence==="medium")score+=4;else gaps.push("low or missing provider confidence");
+   if(comparableCount>=20)score+=6;else if(comparableCount>0)score+=3;else gaps.push("no comparable sample disclosed");
+   if(marketGrade>=70)score+=5;else if(marketGrade>0&&marketGrade<45)score-=5;
+  }else gaps.push("PMI short-let evidence not yet retrieved");
   if(p.listing_status!=="active")gaps.push("listing status is "+p.listing_status);
-  score=Math.max(0,Math.min(100,score));if(p.permission_status!=="confirmed")score=Math.min(score,49);
-  return {...p,screenScore:score,screenReasons:reasons,screenGaps:gaps};
+  score=Math.max(0,Math.min(100,score));if(p.permission_status!=="confirmed")score=Math.min(score,49);if(p.permission_status==="refused")score=0;
+  return {...p,assessment,marketEvidence,screenScore:Math.round(score),screenReasons:reasons,screenGaps:gaps};
  }).sort((a,b)=>b.screenScore-a.screenScore);
- for(const p of scored){
-  const card=document.createElement("article");card.className="property-row";
+ const query=($("propertyFilter")?.value||"").trim().toLowerCase(),stage=($("stageFilter")?.value||""),permission=($("permissionFilter")?.value||"");
+ const visible=scored.filter(p=>{
+  const hay=[p.address,p.area,p.postcode,p.source_name].filter(Boolean).join(" ").toLowerCase();
+  return (!query||hay.includes(query))&&(!stage||p.pipeline_stage===stage)&&(!permission||p.permission_status===permission);
+ });
+ for(const p of visible){
+  const card=document.createElement("article");card.className="property-row";card.dataset.propertyId=p.id;
   const top=document.createElement("div");top.className="property-top";
   const title=document.createElement("strong");title.textContent=p.address||"Untitled property";
-  const tag=document.createElement("span");tag.className="tag";tag.textContent=p.screenScore+"/100 screening";top.append(title,tag);
+  const tag=document.createElement("span");tag.className="tag "+(p.permission_status==="confirmed"?"good":p.permission_status==="refused"?"bad":"warn");tag.textContent=p.screenScore+"/100 screening";top.append(title,tag);
   const meta=document.createElement("div");meta.className="property-meta";const rent=p.monthly_rent==null?"Rent not set":"£"+Number(p.monthly_rent).toLocaleString("en-GB")+"/month";
   meta.textContent=[p.area,p.postcode,p.bedrooms==null?null:p.bedrooms+" bed",rent,(p.permission_status||"unknown").replace("_"," ")].filter(Boolean).join(" · ");card.append(top,meta);
   const explanation=document.createElement("div");explanation.className="property-meta";explanation.style.marginTop="8px";explanation.textContent="Fit: "+(p.screenReasons.join(", ")||"limited listing details")+". "+(p.screenGaps.length?"Check: "+p.screenGaps.join("; ")+".":"No screening gaps recorded.");card.append(explanation);
+  if(p.assessment){const economics=document.createElement("div");economics.className="property-meta";economics.style.marginTop="8px";economics.textContent="Latest "+(p.assessment.scenario||"saved")+" scenario: "+money(p.assessment.monthly_profit??0)+" monthly operating profit · "+Number(p.assessment.break_even_occupancy??0).toFixed(1)+"% break-even occupancy.";card.append(economics)}
+  if(p.marketEvidence){const estimate=p.marketEvidence.property_estimate||{},comps=estimate.comps||{};const evidence=document.createElement("div");evidence.className="property-meta";evidence.textContent="PMI evidence: "+(estimate.confidence||"confidence not supplied")+" confidence · "+String(comps.listings_sampled??"unknown")+" comparables · retrieved "+new Date(p.marketEvidence.retrieved_at).toLocaleDateString("en-GB");card.append(evidence)}
+  if(p.description){const listingDetails=document.createElement("div");listingDetails.className="property-meta";listingDetails.style.marginTop="8px";listingDetails.textContent=p.description;card.append(listingDetails)}
+  const agentMatch=String(p.description||"").match(/Portal-listed agent \(not necessarily the landlord\): ([^·\n]+)/);
+  if(agentMatch){const companyLink=document.createElement("a");companyLink.href="https://find-and-update.company-information.service.gov.uk/search/companies?q="+encodeURIComponent(agentMatch[1].trim());companyLink.target="_blank";companyLink.rel="noopener noreferrer";companyLink.textContent="Check portal-listed agent on Companies House";companyLink.style.color="var(--gold)";companyLink.style.fontSize="13px";card.append(companyLink)}
   const safeUrl=safeHttpUrl(p.source_url);if(safeUrl){const link=document.createElement("a");link.href=safeUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open original listing";link.style.color="var(--gold)";link.style.fontSize="13px";card.append(link)}
-  const analyseButton=document.createElement("button");analyseButton.type="button";analyseButton.className="secondary";analyseButton.textContent="Analyse property";analyseButton.style.marginTop="12px";analyseButton.dataset.analyseProperty=p.id;card.append(analyseButton);list.append(card);
+  const actions=document.createElement("div");actions.className="property-actions";
+  const stageSelect=document.createElement("select");stageSelect.setAttribute("aria-label","Update pipeline stage");stageSelect.dataset.propertyStage=p.id;
+  const stages=[["discovered","Discovered"],["under_review","Under review"],["shortlisted","Shortlisted"],["landlord_contacted","Landlord contacted"],["permission_pending","Permission pending"],["viewing_scheduled","Viewing scheduled"],["viewing_completed","Viewing completed"],["negotiation","Negotiation"],["due_diligence","Due diligence"],["agreement_checks","Agreement checks"],["signed","Signed"],["onboarded","Onboarded"],["rejected","Rejected"],["withdrawn","Withdrawn"]];
+  for(const [value,label] of stages){const option=document.createElement("option");option.value=value;option.textContent=label;stageSelect.append(option)}stageSelect.value=p.pipeline_stage||"discovered";
+  const analyseButton=document.createElement("button");analyseButton.type="button";analyseButton.className="secondary";analyseButton.textContent="Open investment analysis";analyseButton.dataset.analyseProperty=p.id;
+  actions.append(stageSelect,analyseButton);
+  const evidenceDetails=document.createElement("details");evidenceDetails.style.marginTop="10px";
+  const evidenceSummary=document.createElement("summary");evidenceSummary.textContent="Add written landlord / building consent evidence";evidenceSummary.style.cursor="pointer";evidenceSummary.style.color="var(--gold)";
+  const evidenceInput=document.createElement("input");evidenceInput.type="url";evidenceInput.placeholder="https://… evidence document or email link";evidenceInput.setAttribute("aria-label","Written permission evidence URL");evidenceInput.dataset.permissionEvidence=p.id;evidenceInput.style.marginTop="8px";
+  const evidenceButton=document.createElement("button");evidenceButton.type="button";evidenceButton.className="secondary";evidenceButton.textContent="Record evidence and confirm permission";evidenceButton.dataset.confirmPermission=p.id;evidenceButton.style.marginTop="8px";
+  evidenceDetails.append(evidenceSummary,evidenceInput,evidenceButton);card.append(actions,evidenceDetails);list.append(card);
  }
- status("propertyStatus",data.length+" properties ranked by preliminary fit. This is not a profitability forecast; unconfirmed permission remains a blocker.");
+ if(!visible.length)list.innerHTML='<div class="empty-state">No saved properties match these filters.</div>';
+ status("propertyStatus",visible.length+" of "+data.length+" properties shown · preliminary fit ranking only. Unconfirmed permission remains a blocker.");
 }
 $("propertyForm").addEventListener("submit",async(event)=>{
  event.preventDefault();if(!activeWorkspaceId)return;const button=$("saveProperty");button.disabled=true;status("propertyStatus","Saving property…");
@@ -286,10 +421,36 @@ $("propertyForm").addEventListener("submit",async(event)=>{
  try{const {error}=await supabase.from("properties").insert(record);if(error)throw error;$("propertyForm").reset();$("propertyType").value="apartment";$("permissionStatus").value="unconfirmed";status("propertyStatus","Property saved.");await loadProperties()}catch(error){status("propertyStatus",error.message,true)}finally{button.disabled=false}
 });
 let selectedAnalysisProperty=null;
+async function loadAnalysisHistory(propertyId){
+ const list=$("analysisHistoryList");list.replaceChildren();
+ const {data,error}=await supabase.from("property_analyses").select("id,scenario,nightly_rate,occupancy_percent,monthly_revenue,monthly_costs,monthly_profit,break_even_occupancy,roi_percent,investment_score,confidence,created_at").eq("workspace_id",activeWorkspaceId).eq("property_id",propertyId).order("created_at",{ascending:false}).limit(12);
+ if(error){list.textContent="Could not load saved assessments: "+error.message;return}
+ if(!data.length){list.innerHTML='<div class="empty-state">No saved assessments yet. Run the three scenarios above to create the first one.</div>';return}
+ for(const item of data){
+  const card=document.createElement("article");card.className="property-row";
+  const top=document.createElement("div");top.className="property-top";
+  const title=document.createElement("strong");title.textContent=item.scenario.charAt(0).toUpperCase()+item.scenario.slice(1)+" scenario";
+  const tag=document.createElement("span");tag.className="tag warn";tag.textContent=String(item.investment_score??"—")+"/100 · "+(item.confidence||"low")+" confidence";top.append(title,tag);
+  const meta=document.createElement("div");meta.className="property-meta";
+  meta.textContent="Saved "+new Date(item.created_at).toLocaleString("en-GB")+" · "+money(item.monthly_profit??0)+" monthly operating profit · "+Number(item.break_even_occupancy??0).toFixed(1)+"% break-even occupancy";
+  const details=document.createElement("div");details.className="property-meta";details.textContent=money(item.nightly_rate??0)+" nightly · "+Number(item.occupancy_percent??0).toFixed(1)+"% occupancy · "+money(item.monthly_revenue??0)+" revenue · "+money(item.monthly_costs??0)+" costs";
+  card.append(top,meta,details);list.append(card);
+ }
+}
 function metricLine(label,value){const row=document.createElement("div");row.className="property-meta";row.textContent=label+": "+value;return row}
 function renderMarketResearch(data){
  const root=$("marketResults");root.replaceChildren();
- const market=data.market||{},summary=market.summary||{},estimate=data.estimate||{},monthly=estimate.projected_monthly||{},annual=estimate.projected_annual||{},grade=market.grade||{};
+ const market=data.market||{},summary=market.summary||{},estimate=data.estimate||{},monthly=estimate.projected_monthly||{},annual=estimate.projected_annual||{},grade=market.grade||{},comp=estimate.comps||{};
+ const adr=Number(monthly.adr||0),occupancy=Number(monthly.occupancy_pct||0);
+ if(adr>0&&occupancy>0){
+  $("realisticNightly").value=String(Math.round(adr));
+  $("realisticOccupancy").value=String(Math.round(occupancy));
+  $("conservativeNightly").value=String(Math.round(adr*.85));
+  $("conservativeOccupancy").value=String(Math.max(1,Math.round(occupancy*.85)));
+  $("optimisticNightly").value=String(Math.round(adr*1.1));
+  $("optimisticOccupancy").value=String(Math.min(95,Math.round(occupancy*1.05)));
+  $("analystEvidence").value="PMI property-level STR estimate · "+(data.resolvedAddress||"verified address")+". "+String(comp.listings_sampled??"Unknown")+" comparable listings within "+String(comp.radius_m??"unknown")+"m; "+String(estimate.confidence||"unknown")+" provider confidence. Conservative/optimistic cases apply 15% downside / 10% upside ADR and 15% downside / 5% upside occupancy sensitivity.";
+ }
  const section=document.createElement("div");section.className="section";
  const title=document.createElement("h3");title.textContent="Property-level projection · "+data.provider;section.append(title);
  section.append(metricLine("Resolved address",data.resolvedAddress||"Not supplied"));
@@ -298,14 +459,45 @@ function renderMarketResearch(data){
  section.append(metricLine("Projected occupancy",Number(monthly.occupancy_pct??0).toFixed(1)+"%"));
  section.append(metricLine("Projected monthly revenue",money(monthly.revenue_pcm??0)));
  section.append(metricLine("Provider confidence",estimate.confidence||"Not supplied"));
- const comp=estimate.comps||{};section.append(metricLine("Comparable sample",String(comp.listings_sampled??"Not disclosed")+(comp.radius_m?" within "+comp.radius_m+"m":"")));
+ section.append(metricLine("Comparable sample",String(comp.listings_sampled??"Not disclosed")+(comp.radius_m?" within "+comp.radius_m+"m":"")));
+ if(comp.similarity_weight_avg!=null)section.append(metricLine("Average comparable similarity",Math.round(Number(comp.similarity_weight_avg)*100)+"%"));
  const marketTitle=document.createElement("h3");marketTitle.textContent="Area market benchmark · "+(market.location||data.outcode);section.append(marketTitle);
  section.append(metricLine("Area ADR",money(summary.adr??0)));
  section.append(metricLine("Area occupancy",Number(summary.occupancy_pct??0).toFixed(1)+"%"));
  section.append(metricLine("Area RevPAR",money(summary.revpar??0)));
  section.append(metricLine("Active listings",String(summary.active_listings??"Not supplied")));
  section.append(metricLine("Market grade",grade.letter?grade.letter+" ("+grade.score_0_100+"/100)":"Not supplied"));
- const caveat=document.createElement("p");caveat.className="note";caveat.textContent="Provider model output, not guaranteed achievable revenue. It does not establish landlord permission, building consent, legal compliance or actual bookings. Check the comparable sample, property details, operating costs and seasonal breakdown before using these figures in the financial scenarios.";section.append(caveat);
+ const addBreakdown=(heading,rows,fields)=>{
+  if(!Array.isArray(rows)||!rows.length)return;
+  const h=document.createElement("h3");h.textContent=heading;section.append(h);
+  for(const item of rows.slice(0,8)){
+   const values=fields.filter(([key])=>item[key]!=null).map(([key,label,format])=>label+": "+(format==="money"?money(item[key]):format==="percent"?Number(item[key]).toFixed(1)+"%":String(item[key])));
+   const line=document.createElement("div");line.className="property-meta";line.textContent=values.join(" · ");section.append(line);
+  }
+ };
+ addBreakdown("Short-let performance by bedroom count",market.by_bedrooms,[["bedrooms","Bedrooms"],["listings","Listings"],["adr","ADR","money"],["occupancy_pct","Occupancy","percent"],["revenue_pcm","Revenue / month","money"]]);
+ addBreakdown("Supply by listing type",market.by_listing_type,[["listing_type","Listing type"],["listings","Listings"],["adr","ADR","money"],["occupancy_pct","Occupancy","percent"]]);
+ const supply=market.supply||{};
+ if(Object.keys(supply).length){const h=document.createElement("h3");h.textContent="Supply signals";section.append(h);for(const [key,label] of [["yoy_growth_pct","Year-on-year supply growth"],["new_listings_30d","New listings in 30 days"],["blocked_listings","Blocked listings"]])if(supply[key]!=null)section.append(metricLine(label,key==="yoy_growth_pct"?Number(supply[key]).toFixed(1)+"%":String(supply[key])));}
+ const demand=market.demand||{};
+ if(Object.keys(demand).length){const h=document.createElement("h3");h.textContent="Demand signals";section.append(h);for(const [key,label] of [["booked_nights_30d","Booked nights (30 days)"],["available_nights_30d","Available nights (30 days)"],["lead_time_avg_days","Average booking lead time"],["length_of_stay_avg","Average length of stay"]])if(demand[key]!=null)section.append(metricLine(label,String(demand[key])));}
+ addBreakdown("Recent monthly market trend",Array.isArray(market.historical)?market.historical.slice(-6):[],[["month","Month"],["adr","ADR","money"],["occupancy_pct","Occupancy","percent"],["revenue_pcm","Revenue / month","money"],["yoy_revenue_change","YoY revenue change","percent"]]);
+ const comps=Array.isArray(comp.comparables)?comp.comparables:[];
+ if(comps.length){
+  const h=document.createElement("h3");h.textContent="Underlying short-let comparables ("+comps.length+")";section.append(h);
+  const note=document.createElement("p");note.className="property-meta";note.textContent="These are the comparable listings used by the provider's property-level model, not verified available rentals or permission leads.";section.append(note);
+  const keys=Object.keys(comps[0]).filter(k=>!["description","amenities","photos","image","images"].includes(k)).slice(0,7);
+  const table=document.createElement("div");table.className="property-list";
+  for(const item of comps.slice(0,12)){
+   const row=document.createElement("article");row.className="property-row";
+   for(const key of keys){const value=item[key];if(value==null)continue;const line=document.createElement("div");line.className="property-meta";line.textContent=key.replaceAll("_"," ")+": "+(typeof value==="object"?JSON.stringify(value):String(value));row.append(line)}
+   table.append(row);
+  }
+  section.append(table);
+ }else{section.append(metricLine("Comparable detail","Provider supplied a sample count but no listing-level records in this response."));}
+ const monthlyBreakdown=Array.isArray(estimate.monthly_breakdown)?estimate.monthly_breakdown:[];
+ addBreakdown("Property projection seasonality",monthlyBreakdown,[["month","Month"],["adr","ADR","money"],["occupancy_pct","Occupancy","percent"],["revenue_pcm","Revenue / month","money"]]);
+ const caveat=document.createElement("p");caveat.className="note";caveat.textContent="Provider model output, not guaranteed achievable revenue. Comparable listings are statistical evidence, not proof of local availability or legal permission. It does not establish landlord permission, building consent, planning compliance, insurance suitability or actual bookings. Verify each assumption and include all operating costs before making a decision.";section.append(caveat);
  const retrieved=document.createElement("p");retrieved.className="note";retrieved.textContent="Source: Property Market Intel · Retrieved "+new Date(data.retrievedAt).toLocaleString("en-GB")+" · Estimated 54 API credits.";section.append(retrieved);
  root.append(section);root.classList.remove("hidden");
 }
@@ -364,6 +556,7 @@ $("propertyList").addEventListener("click",async event=>{
  const button=event.target.closest("[data-analyse-property]");
  if(!button)return;
  selectedAnalysisProperty=button.dataset.analyseProperty;
+ void loadAnalysisHistory(selectedAnalysisProperty);
  $("marketResults").classList.add("hidden");
  const title=button.closest(".property-row").querySelector("strong").textContent;
  $("analystTitle").textContent="Assessment: "+title;
@@ -390,15 +583,25 @@ $("propertyList").addEventListener("click",async event=>{
    :"Address loaded. LoraLocating will attempt automatic address resolution; no paid estimate is requested until a property is identified.");
  }catch(error){status("marketStatus",error.message||"Could not load the saved property address.",true)}
 });
+for(const scenario of ["conservative","realistic","optimistic"]){
+ const updateCostTotal=()=>{
+  const total=["Utilities","Cleaning","Platform","Insurance","Rates","Maintenance"].reduce((sum,part)=>sum+Number($(scenario+part).value||0),0);
+  $(scenario+"CostTotal").textContent="Other monthly costs total: "+money(total);
+ };
+ for(const part of ["Utilities","Cleaning","Platform","Insurance","Rates","Maintenance"]){
+  $(scenario+part).addEventListener("input",updateCostTotal);
+ }
+ updateCostTotal();
+}
 $("runAnalysis").addEventListener("click",async()=>{
  if(!selectedAnalysisProperty||!activeWorkspaceId)return;
  const startup=Number($("analystStartup").value);
  const scenarios=[
-  {key:"conservative",label:"Conservative",nightly:Number($("conservativeNightly").value),occupancy:Number($("conservativeOccupancy").value),otherCosts:Number($("conservativeCosts").value)},
-  {key:"realistic",label:"Realistic",nightly:Number($("realisticNightly").value),occupancy:Number($("realisticOccupancy").value),otherCosts:Number($("realisticCosts").value)},
-  {key:"optimistic",label:"Optimistic",nightly:Number($("optimisticNightly").value),occupancy:Number($("optimisticOccupancy").value),otherCosts:Number($("optimisticCosts").value)}
+  {key:"conservative",label:"Conservative",nightly:Number($("conservativeNightly").value),occupancy:Number($("conservativeOccupancy").value),otherCosts:["Utilities","Cleaning","Platform","Insurance","Rates","Maintenance"].reduce((total,part)=>total+Number($("conservative"+part).value||0),0),costBreakdown:{utilities:Number($("conservativeUtilities").value||0),cleaning:Number($("conservativeCleaning").value||0),platform_fees:Number($("conservativePlatform").value||0),insurance:Number($("conservativeInsurance").value||0),council_tax_business_rates:Number($("conservativeRates").value||0),maintenance_internet_other:Number($("conservativeMaintenance").value||0)}},
+  {key:"realistic",label:"Realistic",nightly:Number($("realisticNightly").value),occupancy:Number($("realisticOccupancy").value),otherCosts:["Utilities","Cleaning","Platform","Insurance","Rates","Maintenance"].reduce((total,part)=>total+Number($("realistic"+part).value||0),0),costBreakdown:{utilities:Number($("realisticUtilities").value||0),cleaning:Number($("realisticCleaning").value||0),platform_fees:Number($("realisticPlatform").value||0),insurance:Number($("realisticInsurance").value||0),council_tax_business_rates:Number($("realisticRates").value||0),maintenance_internet_other:Number($("realisticMaintenance").value||0)}},
+  {key:"optimistic",label:"Optimistic",nightly:Number($("optimisticNightly").value),occupancy:Number($("optimisticOccupancy").value),otherCosts:["Utilities","Cleaning","Platform","Insurance","Rates","Maintenance"].reduce((total,part)=>total+Number($("optimistic"+part).value||0),0),costBreakdown:{utilities:Number($("optimisticUtilities").value||0),cleaning:Number($("optimisticCleaning").value||0),platform_fees:Number($("optimisticPlatform").value||0),insurance:Number($("optimisticInsurance").value||0),council_tax_business_rates:Number($("optimisticRates").value||0),maintenance_internet_other:Number($("optimisticMaintenance").value||0)}}
  ];
- if(!Number.isFinite(startup)||startup<0||scenarios.some(s=>!Number.isFinite(s.nightly)||s.nightly<=0||!Number.isFinite(s.occupancy)||s.occupancy<=0||s.occupancy>100||!Number.isFinite(s.otherCosts)||s.otherCosts<0)){
+ if(!Number.isFinite(startup)||startup<0||scenarios.some(s=>!Number.isFinite(s.nightly)||s.nightly<=0||!Number.isFinite(s.occupancy)||s.occupancy<=0||s.occupancy>100||!Number.isFinite(s.otherCosts)||s.otherCosts<0||Object.values(s.costBreakdown).some(v=>!Number.isFinite(v)||v<0))){
   status("analystStatus","Complete all three scenarios: nightly rate above £0, occupancy from 1–100%, other costs £0 or more, and valid startup costs.",true);return;
  }
  const button=$("runAnalysis");button.disabled=true;status("analystStatus","Calculating and saving all three scenarios…");
@@ -431,7 +634,7 @@ $("runAnalysis").addEventListener("click",async()=>{
    missing.push("Written landlord and, where relevant, freeholder/building-management permission.");
    missing.push("Verified nightly-rate and occupancy comparables for this area and property type.");
    missing.push("Confirmed utilities, cleaning, insurance, platform fees, council tax/business rates and maintenance.");
-   const assumptions={days_per_month:days,nightly_rate_source:"User-entered scenario assumption; not independently verified",occupancy_source:"User-entered scenario assumption; not independently verified",other_monthly_costs_excludes_rent:true,evidence_note:evidence,rent};
+   const assumptions={days_per_month:days,nightly_rate_source:"User-entered scenario assumption; not independently verified",occupancy_source:"User-entered scenario assumption; not independently verified",other_monthly_costs_excludes_rent:true,monthly_cost_breakdown:s.costBreakdown,evidence_note:evidence,rent};
    records.push({workspace_id:activeWorkspaceId,property_id:property.id,scenario:s.key,nightly_rate:s.nightly,occupancy_percent:s.occupancy,monthly_revenue:monthlyRevenue,monthly_costs:monthlyCosts,monthly_profit:monthlyProfit,startup_cost:startup,break_even_occupancy:breakEven,roi_percent:roi,investment_score:score,confidence:"low",assumptions,risks,missing_information:missing,created_by:currentUserId});
    computed.push({...s,monthlyRevenue,monthlyCosts,monthlyProfit,breakEven,roi,score,risks,missing});
   }
@@ -442,6 +645,41 @@ $("runAnalysis").addEventListener("click",async()=>{
   $("analystResults").innerHTML='<div class="section"><h2>Three-scenario assessment</h2><p class="muted">Rules-based screening · Low confidence · All figures use your entered assumptions, not verified market data.</p><div class="cards">'+scenarioHtml+'</div>'+riskHtml+'<h3>Evidence still required</h3><ul>'+computed[1].missing.map(x=>'<li>'+x+'</li>').join("")+'</ul><p class="note">Compare the downside, base case and upside rather than relying on one forecast. ROI is annual operating profit divided by one-off startup costs. This is before tax, financing and any costs you have not entered. A permission status other than confirmed caps each score at 49/100; the app does not verify permission evidence.</p></div>';
   $("analystResults").classList.remove("hidden");status("analystStatus","All three scenario assessments saved to this workspace.");
  }catch(error){status("analystStatus",error.message||"Could not save assessments.",true)}finally{button.disabled=false}
+});
+document.addEventListener("click",event=>{
+ const nav=event.target.closest("[data-scroll-to]");
+ if(nav){const target=$(nav.dataset.scrollTo);if(target){target.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll("#workspaceNav button").forEach(b=>b.classList.toggle("active",b===nav))}}
+});
+$("refreshDashboard").addEventListener("click",()=>{void loadProperties();void loadSavedSearches()});
+for(const id of ["propertyFilter","stageFilter","permissionFilter"]){$(id).addEventListener(id==="propertyFilter"?"input":"change",()=>{if(window.loraProperties)void loadProperties()})}
+$("propertyList").addEventListener("click",async event=>{
+ const button=event.target.closest("[data-confirm-permission]");if(!button)return;
+ const propertyId=button.dataset.confirmPermission,input=$("propertyList").querySelector('[data-permission-evidence="'+propertyId+'"]');
+ const evidenceUrl=safeHttpUrl(input?.value.trim()||"");
+ if(!evidenceUrl){status("propertyStatus","Add a valid link to the written consent evidence before confirming permission.",true);return}
+ button.disabled=true;
+ try{
+  const {error:eventError}=await supabase.from("pipeline_events").insert({workspace_id:activeWorkspaceId,property_id:propertyId,event_type:"permission_evidence_added",note:"Written permission evidence supplied by the workspace user. Review that it explicitly covers short-term letting/subletting, the correct property, parties and term.",evidence_url:evidenceUrl,created_by:currentUserId});
+  if(eventError)throw eventError;
+  const {error:updateError}=await supabase.from("properties").update({permission_status:"confirmed"}).eq("id",propertyId).eq("workspace_id",activeWorkspaceId);
+  if(updateError)throw updateError;
+  status("propertyStatus","Permission marked confirmed and evidence link recorded. Check the document scope and validity before relying on it.");
+  await loadProperties();
+ }catch(error){status("propertyStatus",error.message||"Could not record permission evidence.",true)}
+ finally{button.disabled=false}
+});
+$("propertyList").addEventListener("change",async event=>{
+ const select=event.target.closest("[data-property-stage]");if(!select)return;
+ const propertyId=select.dataset.propertyStage,newStage=select.value,previous=(window.loraProperties||[]).find(p=>p.id===propertyId)?.pipeline_stage;
+ select.disabled=true;
+ try{
+  const {error}=await supabase.from("properties").update({pipeline_stage:newStage}).eq("id",propertyId).eq("workspace_id",activeWorkspaceId);
+  if(error)throw error;
+  const {error:eventError}=await supabase.from("pipeline_events").insert({workspace_id:activeWorkspaceId,property_id:propertyId,event_type:"stage_changed",note:"Pipeline stage changed from "+(previous||"unknown")+" to "+newStage.replaceAll("_"," ")+".",created_by:currentUserId});
+  if(eventError)console.warn("Stage updated; activity event could not be saved:",eventError.message);
+  status("propertyStatus","Pipeline stage updated.");await loadProperties();
+ }catch(error){status("propertyStatus",error.message||"Could not update pipeline stage.",true);await loadProperties()}
+ finally{select.disabled=false}
 });
 $("refreshProperties").addEventListener("click",()=>void loadProperties());
 $("signOut").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut();if(error)status("workspaceStatus",error.message,true)});
