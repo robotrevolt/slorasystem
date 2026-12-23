@@ -239,7 +239,7 @@ async function handleApi(
   if (path === "/api/monitor") {
     if (req.method !== "POST") return send(res, 405, JSON.stringify({ error: "method_not_allowed" }));
     const expected = process.env.MONITORING_TOKEN ?? "";
-    const supplied = (req.headers.authorization ?? "").replace(/^Bearer\\s+/i, "").trim();
+    const supplied = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "").trim();
     const a = Buffer.from(expected);
     const b = Buffer.from(supplied);
     if (!expected || a.length !== b.length || !timingSafeEqual(a, b)) {
