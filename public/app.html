@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171714">
+<title>LoraLocating — Private workspace</title>
+<style>
+:root{color-scheme:dark;--bg:#171714;--panel:#20201c;--line:#39382f;--text:#f2f0e8;--muted:#aaa79a;--gold:#c7a96b;--danger:#e39b91}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#343025 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;min-height:100vh}
+main{width:min(980px,calc(100% - 36px));margin:0 auto;padding:36px 0 70px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:0 0 22px}
+.brand{font-size:20px;letter-spacing:.04em;font-weight:650}.brand span{color:var(--gold)}
+.pill{font-size:12px;color:var(--gold);border:1px solid #695a3b;border-radius:30px;padding:5px 10px}
+.hero{padding:58px 0 28px}.eyebrow{color:var(--gold);font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:700}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.08;letter-spacing:-.04em;font-weight:550;margin:12px 0}
+.lead{max-width:620px;color:var(--muted);font-size:16px}
+.panel{background:linear-gradient(145deg,#25251f,#1e1e1a);border:1px solid var(--line);border-radius:16px;padding:26px;max-width:560px;box-shadow:0 18px 60px #0003}
+h2{font-size:19px;margin:0 0 8px}.muted{color:var(--muted)}label{display:block;font-size:13px;color:var(--muted);margin:18px 0 7px}
+input{width:100%;background:#141411;border:1px solid #4a493e;border-radius:9px;padding:13px 14px;color:var(--text);font:inherit}
+button{border:0;border-radius:9px;background:var(--gold);color:#1b1913;padding:12px 17px;font:700 14px inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}.primary{width:100%;margin-top:14px}.secondary{background:#333229;color:var(--text);border:1px solid #555143}
+.note{font-size:13px;color:var(--muted);margin:14px 0 0}.status{min-height:24px;margin-top:12px;font-size:13px;color:var(--gold)}.error{color:var(--danger)}
+.hidden{display:none!important}.workspace{max-width:760px}.workspace-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.form-grid .full{grid-column:1/-1}.section{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.property-list{display:grid;gap:10px;margin-top:16px}.property-row{padding:16px;border:1px solid var(--line);border-radius:11px;background:#1b1b17}.property-row strong{display:block}.property-meta{color:var(--muted);font-size:13px}.property-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.tag{font-size:11px;color:var(--gold);border:1px solid #695a3b;border-radius:20px;padding:3px 8px;height:max-content}@media(max-width:600px){.form-grid{grid-template-columns:1fr}.form-grid .full{grid-column:auto}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:22px}
+.tile{border:1px solid var(--line);background:#22221d;border-radius:12px;padding:18px}.tile strong{display:block;font-size:15px}.tile small{color:var(--muted)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media(max-width:600px){main{width:calc(100% - 28px);padding-top:22px}.hero{padding-top:42px}.panel{padding:20px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">LORA<span>LOCATING</span></div><div class="pill">PRIVATE INVESTMENT WORKSPACE</div></header>
+<section class="hero"><div class="eyebrow">Property sourcing intelligence</div><h1>Find the right property.<br><span style="color:var(--gold)">Make the numbers work.</span></h1><p class="lead">A private workspace for sourcing, assessing and managing rental-arbitrage opportunities across Greater Manchester.</p></section>
+<section class="panel" id="authPanel">
+<h2>Sign in to LoraLocating</h2><p class="muted">Enter your email and we’ll send you a secure sign-in link. No password needed.</p>
+<form id="loginForm"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com"><button class="primary" id="sendLink" type="submit">Send sign-in link</button></form>
+<p class="note">Use an email address you can access. The link will return you to this workspace.</p><div class="status" id="authStatus" role="status" aria-live="polite"></div>
+</section>
+<section class="panel workspace hidden" id="workspacePanel">
+<div class="workspace-head"><div><div class="eyebrow">Your workspace</div><h2 id="welcome">Welcome</h2><p class="muted" id="accountEmail"></p></div><button class="secondary" id="signOut" type="button">Sign out</button></div>
+<div id="workspaceList"><label for="workspaceSelect">Choose workspace</label><select id="workspaceSelect" aria-label="Choose workspace"></select></div>
+<div class="section hidden" id="propertySection"><div class="eyebrow">Sourcing workspace</div><h2>Capture a property</h2><p class="muted">Add a listing manually and keep its source link and permission status attached.</p><form id="propertyForm"><div class="form-grid"><div class="full"><label for="propertyAddress">Address or listing title</label><input id="propertyAddress" required maxlength="240" placeholder="e.g. 2-bed apartment, Deansgate"></div><div><label for="propertyArea">Area</label><input id="propertyArea" maxlength="120" placeholder="Manchester city centre"></div><div><label for="propertyPostcode">Postcode</label><input id="propertyPostcode" maxlength="12" placeholder="M1 1AA"></div><div><label for="propertyRent">Monthly rent (£)</label><input id="propertyRent" type="number" min="0" step="0.01" required placeholder="1200"></div><div><label for="propertyBeds">Bedrooms</label><input id="propertyBeds" type="number" min="0" max="20" step="1" placeholder="2"></div><div><label for="propertyType">Property type</label><select id="propertyType"><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="other">Other</option></select></div><div><label for="permissionStatus">Short-let permission</label><select id="permissionStatus"><option value="unconfirmed">Not confirmed (including verbal indication only)</option><option value="advertised">Advertised as short-let</option><option value="confirmed">Written permission confirmed</option><option value="refused">Refused</option></select></div><div class="full"><label for="propertyUrl">Original listing URL</label><input id="propertyUrl" type="url" required placeholder="https://…"></div><div class="full"><label for="propertyDescription">Notes</label><input id="propertyDescription" maxlength="2000" placeholder="Agent details, condition, restrictions…"></div></div><button class="primary" id="saveProperty" type="submit">Save property</button></form><div class="status" id="propertyStatus" role="status" aria-live="polite"></div><div class="section"><div class="workspace-head"><h2>Saved properties</h2><button class="secondary" id="refreshProperties" type="button">Refresh</button></div><div class="property-list" id="propertyList"></div></div></div>
+<div id="createArea" class="hidden"><label for="workspaceName">Workspace name</label><input id="workspaceName" maxlength="80" value="LoraLocating"><button class="primary" id="createWorkspace" type="button">Create workspace</button></div>
+<div class="status" id="workspaceStatus" role="status" aria-live="polite"></div>
+<div class="cards"><div class="tile"><strong>Property Finder</strong><small>Source and organise opportunities</small></div><div class="tile"><strong>AI Property Analyst</strong><small>Assess suitability and risk</small></div><div class="tile"><strong>Financial Calculator</strong><small>Model costs, revenue and returns</small></div><div class="tile"><strong>Saved Properties</strong><small>Keep a shortlist in one place</small></div></div>
+<p class="note">This is the first workspace foundation. Manual property capture and saved-property viewing are available; automated sourcing, AI analysis and financial modelling are still to come.</p>
+</section>
+</main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const $ = (id) => document.getElementById(id);
+const authPanel=$("authPanel"), workspacePanel=$("workspacePanel");
+function status(id,message,isError=false){const el=$(id);el.textContent=message;el.classList.toggle("error",isError)}
+let supabase=null;
+try{
+ const response=await fetch("/api/config",{cache:"no-store"});
+ const config=await response.json();
+ if(!config.supabaseConfigured) throw new Error("Supabase is not configured on the server yet.");
+ supabase=createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+}catch(error){$("sendLink").disabled=true;status("authStatus",error.message,true)}
+$("loginForm").addEventListener("submit",async(event)=>{
+ event.preventDefault();if(!supabase)return;
+ const button=$("sendLink");button.disabled=true;status("authStatus","Sending your secure sign-in link…");
+ try{
+  const {error}=await supabase.auth.signInWithOtp({email:$("email").value.trim(),options:{emailRedirectTo:location.origin+"/app"}});
+  if(error)throw error;
+  status("authStatus","Check your inbox. Open the link on this device to sign in.");
+ }catch(error){status("authStatus",error.message,true)}finally{button.disabled=false}
+});
+async function showSession(session){
+ if(!session){authPanel.classList.remove("hidden");workspacePanel.classList.add("hidden");return}
+ authPanel.classList.add("hidden");workspacePanel.classList.remove("hidden");
+ $("accountEmail").textContent=session.user.email||"Signed in";
+ $("welcome").textContent="Your LoraLocating workspace";
+ await loadWorkspaces();
+}
+let activeWorkspaceId=null;
+function safeHttpUrl(value){
+ try{
+  const parsed=new URL(value);
+  return parsed.protocol==="https:"||parsed.protocol==="http:" ? parsed.href : null;
+ }catch{return null}
+}
+async function loadWorkspaces(){
+ status("workspaceStatus","Loading your workspaces…");
+ const {data,error}=await supabase.from("workspaces").select("id,name,created_at").order("created_at",{ascending:true});
+ if(error){status("workspaceStatus",error.message,true);return}
+ const select=$("workspaceSelect");select.replaceChildren();
+ if(!data.length){$("createArea").classList.remove("hidden");$("propertySection").classList.add("hidden");status("workspaceStatus","You don’t have a workspace yet. Create one to get started.");return}
+ $("createArea").classList.add("hidden");
+ for(const item of data){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;select.append(option)}
+ if(activeWorkspaceId && data.some(item=>item.id===activeWorkspaceId)){select.value=activeWorkspaceId}else{activeWorkspaceId=data[0].id;select.value=activeWorkspaceId}
+ $("propertySection").classList.remove("hidden");
+ status("workspaceStatus",data.length>1?"Workspace access confirmed. Choose which workspace to use.":"Workspace access confirmed.");
+ await loadProperties();
+}
+$("createWorkspace").addEventListener("click",async()=>{
+ const button=$("createWorkspace");button.disabled=true;status("workspaceStatus","Creating your workspace…");
+ try{
+  const {error}=await supabase.rpc("create_workspace",{workspace_name:$("workspaceName").value.trim()});
+  if(error)throw error;
+  await loadWorkspaces();
+ }catch(error){status("workspaceStatus",error.message,true)}finally{button.disabled=false}
+});
+$("workspaceSelect").addEventListener("change",async()=>{activeWorkspaceId=$("workspaceSelect").value;await loadProperties()});
+async function loadProperties(){
+ if(!activeWorkspaceId)return;status("propertyStatus","Loading saved properties…");
+ const {data,error}=await supabase.from("properties").select("id,address,area,postcode,property_type,bedrooms,monthly_rent,source_url,permission_status,pipeline_stage,listing_status,created_at").eq("workspace_id",activeWorkspaceId).order("created_at",{ascending:false}).limit(100);
+ if(error){status("propertyStatus",error.message,true);return}
+ const list=$("propertyList");list.replaceChildren();
+ if(!data.length){list.textContent="No properties saved yet.";status("propertyStatus","");return}
+ for(const p of data){const card=document.createElement("article");card.className="property-row";const top=document.createElement("div");top.className="property-top";const title=document.createElement("strong");title.textContent=p.address||"Untitled property";const tag=document.createElement("span");tag.className="tag";tag.textContent=(p.permission_status||"unknown").replace("_"," ");top.append(title,tag);const meta=document.createElement("div");meta.className="property-meta";const rent=p.monthly_rent==null?"Rent not set":"£"+Number(p.monthly_rent).toLocaleString("en-GB")+"/month";meta.textContent=[p.area,p.postcode,p.bedrooms==null?null:p.bedrooms+" bed",rent].filter(Boolean).join(" · ");const safeUrl=safeHttpUrl(p.source_url);if(safeUrl){const link=document.createElement("a");link.href=safeUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open original listing";link.style.color="var(--gold)";link.style.fontSize="13px";card.append(top,meta,link)}else{const invalid=document.createElement("div");invalid.className="property-meta";invalid.textContent="Original listing link is invalid or unsupported.";card.append(top,meta,invalid)}list.append(card)}
+ status("propertyStatus",data.length+" saved propert"+(data.length===1?"y":"ies")+" loaded.");
+}
+$("propertyForm").addEventListener("submit",async(event)=>{
+ event.preventDefault();if(!activeWorkspaceId)return;const button=$("saveProperty");button.disabled=true;status("propertyStatus","Saving property…");
+ const rawBeds=$("propertyBeds").value;const rawPostcode=$("propertyPostcode").value.trim();
+ const sourceUrl=safeHttpUrl($("propertyUrl").value.trim());
+ if(!sourceUrl){status("propertyStatus","Enter a valid listing link beginning with http:// or https://.",true);button.disabled=false;return}
+ const rent=Number($("propertyRent").value);
+ if(!Number.isFinite(rent)||rent<=0){status("propertyStatus","Enter a monthly rent greater than £0.",true);button.disabled=false;return}
+ const record={workspace_id:activeWorkspaceId,source_name:"Manual entry",source_url:sourceUrl,image_urls:[],address:$("propertyAddress").value.trim(),area:$("propertyArea").value.trim()||null,postcode:rawPostcode?rawPostcode.toUpperCase():null,property_type:$("propertyType").value,bedrooms:rawBeds===""?null:Number(rawBeds),monthly_rent:rent,description:$("propertyDescription").value.trim()||null,permission_status:$("permissionStatus").value,pipeline_stage:"discovered",listing_status:"active"};
+ try{const {error}=await supabase.from("properties").insert(record);if(error)throw error;$("propertyForm").reset();$("propertyType").value="apartment";$("permissionStatus").value="unconfirmed";status("propertyStatus","Property saved.");await loadProperties()}catch(error){status("propertyStatus",error.message,true)}finally{button.disabled=false}
+});
+$("refreshProperties").addEventListener("click",()=>void loadProperties());
+$("signOut").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut();if(error)status("workspaceStatus",error.message,true)});
+if(supabase){
+ const {data:{session}}=await supabase.auth.getSession();await showSession(session);
+ supabase.auth.onAuthStateChange((_event,session)=>{queueMicrotask(()=>{void showSession(session)})});
+}
+</script>
+</body></html>

@@ -48,6 +48,41 @@ EPC is the only open source needing a free key. Without it everything else still
 with it you get true floor area and £/sqft. Register at the MHCLG *Get energy performance
 of buildings data* service, then set `EPC_API_EMAIL` and `EPC_API_KEY`.
 
+### Supabase browser configuration (foundation)
+
+The hosted HTTP service can expose the browser-safe Supabase project settings at
+`GET /api/config`. Set these Render environment variables:
+
+- `SUPABASE_URL` — the project URL from Supabase → Settings → API.
+- `SUPABASE_PUBLISHABLE_KEY` — the publishable key from Supabase → Settings → API Keys.
+
+The endpoint returns only these browser-safe values and a `supabaseConfigured` flag.
+Never put a Supabase secret/service-role key, database password, or other privileged
+credential in the browser or in source control. Database access must continue to be
+protected by Supabase Auth and the Row Level Security policies on every table.
+
+The hosted `/app` route is the first LoraLocating workspace shell. It loads the
+browser-safe Supabase configuration from `/api/config`, supports passwordless email
+sign-in, lists and switches between workspaces visible to the signed-in user, and
+creates a first workspace through the `create_workspace(text)` RPC. It supports
+manual property capture and viewing saved properties. Automated portal sourcing,
+AI analysis, financial modelling, and the full CRM are not implemented yet. In
+Supabase Auth, add the deployed app URL ending in `/app` to the allowed redirect
+URLs before testing email sign-in.
+
+### Workspace security migration
+
+Before enabling workspace creation or membership management, apply these migrations
+in filename order in the Supabase SQL Editor:
+
+1. `202612220001_workspace_owner_security.sql` replaces the earlier owner-membership
+   policy with a workspace-scoped owner check and adds the `create_workspace(text)`
+   RPC so the first owner is created atomically.
+2. `202612230001_enforce_property_workspace_consistency.sql` ensures analyses and
+   pipeline events can only reference a property in the same workspace.
+
+Do not enable workspace onboarding until both migrations have succeeded.
+
 ### Build note
 
 In this environment `tsc` runs very slowly; iterate with `npx tsx` (runs the TypeScript
