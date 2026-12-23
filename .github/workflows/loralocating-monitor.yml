@@ -1,0 +1,36 @@
+name: LoraLocating property monitor
+
+on:
+  schedule:
+    - cron: "17 */12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loralocating-property-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Run saved-search monitoring
+        env:
+          MONITORING_URL: ${{ secrets.LORALOCATING_MONITORING_URL }}
+          MONITORING_TOKEN: ${{ secrets.LORALOCATING_MONITORING_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MONITORING_URL}" ] || [ -z "${MONITORING_TOKEN}" ]; then
+            echo "Configure LORALOCATING_MONITORING_URL and LORALOCATING_MONITORING_TOKEN repository secrets."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 1500 \
+            --request POST \
+            --header "Authorization: Bearer ${MONITORING_TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data '{}' \
+            "${MONITORING_URL%/}/api/monitor"

@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID, createHash, timingSafeEqual } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -171,7 +171,7 @@ async function main(): Promise<void> {
     if (path.startsWith("/api/")) {
       // This endpoint authenticates the Supabase session and workspace itself;
       // all legacy API routes remain protected by the private UK property token.
-      if (path !== "/api/saved-search" && !authorized(req)) return send(res, 401, JSON.stringify({ error: "unauthorized" }));
+      if (path !== "/api/saved-search" && path !== "/api/monitor" && !authorized(req)) return send(res, 401, JSON.stringify({ error: "unauthorized" }));
       try {
         return await handleApi(path, req, res, ctx);
       } catch (err) {
@@ -235,6 +235,94 @@ async function handleApi(
   if (path === "/api/ping") return send(res, 200, JSON.stringify({ ok: true, public: isPublic() }));
 
   const body = ((await readJson(req)) ?? {}) as Record<string, unknown>;
+
+  if (path === "/api/monitor") {
+    if (req.method !== "POST") return send(res, 405, JSON.stringify({ error: "method_not_allowed" }));
+    const expected = process.env.MONITORING_TOKEN ?? "";
+    const supplied = (req.headers.authorization ?? "").replace(/^Bearer\\s+/i, "").trim();
+    const a = Buffer.from(expected);
+    const b = Buffer.from(supplied);
+    if (!expected || a.length !== b.length || !timingSafeEqual(a, b)) {
+      return send(res, 401, JSON.stringify({ error: "unauthorized" }));
+    }
+    const supabaseUrl = process.env.SUPABASE_URL ?? "";
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+    if (!supabaseUrl || !serviceKey) return send(res, 503, JSON.stringify({ error: "monitoring_not_configured" }));
+    const dbHeaders = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json", Accept: "application/json" };
+    const getRows = async (table: string, params: Record<string,string>) => {
+      const u = new URL(`${supabaseUrl}/rest/v1/${table}`);
+      u.search = new URLSearchParams(params).toString();
+      const response = await fetch(u, { headers: dbHeaders });
+      if (!response.ok) throw new Error(`Supabase ${table} read failed (${response.status})`);
+      return await response.json() as Array<Record<string, any>>;
+    };
+    const postRow = async (table: string, row: Record<string,unknown>) => {
+      const response = await fetch(`${supabaseUrl}/rest/v1/${table}`, { method:"POST", headers:{...dbHeaders, Prefer:"return=representation"}, body:JSON.stringify(row) });
+      if (!response.ok) throw new Error(`Supabase ${table} write failed (${response.status}): ${(await response.text()).slice(0,300)}`);
+      return await response.json() as Array<Record<string,any>>;
+    };
+    const patchRow = async (table: string, params: Record<string,string>, row: Record<string,unknown>) => {
+      const u = new URL(`${supabaseUrl}/rest/v1/${table}`);
+      u.search = new URLSearchParams(params).toString();
+      const response = await fetch(u, { method:"PATCH", headers:{...dbHeaders, Prefer:"return=representation"}, body:JSON.stringify(row) });
+      if (!response.ok) throw new Error(`Supabase ${table} update failed (${response.status})`);
+      return await response.json() as Array<Record<string,any>>;
+    };
+    const searches = await getRows("saved_searches", {select:"id,workspace_id,name,locations,min_beds,max_beds,min_rent,max_rent,property_types,enabled",enabled:"eq.true",order:"created_at.asc"});
+    let searchesRun=0, listingsSeen=0, newListings=0, priceChanges=0, locationsFailed=0;
+    const errors: string[] = [];
+    for (const saved of searches) {
+      searchesRun++;
+      const workspaceId=String(saved.workspace_id);
+      const locations=(Array.isArray(saved.locations)?saved.locations:[]).slice(0,5);
+      const collected=new Map<string,ReturnType<typeof searchRow>>();
+      for (const query of locations) {
+        try {
+          const location=await resolvePortalLocation(ctx.adapters,ctx.enrichment,String(query));
+          if(!location){locationsFailed++;continue;}
+          const usable=ctx.adapters.filter(a=>location.portalRefs[a.id]);
+          const result=await federatedSearch(usable,ctx.enrichment,{
+            transactionType:"rent",rentPeriod:"pcm",
+            minPrice:typeof saved.min_rent==="number"?saved.min_rent:undefined,
+            maxPrice:typeof saved.max_rent==="number"?saved.max_rent:undefined,
+            minBedrooms:typeof saved.min_beds==="number"?saved.min_beds:undefined,
+            maxBedrooms:typeof saved.max_beds==="number"?saved.max_beds:undefined,
+          },location,{maxPerPortal:25,enrichTop:0});
+          for(const item of result.results){const row=searchRow(item);if(row.url)collected.set(row.url,row);}
+        } catch(error) { locationsFailed++; errors.push(`${String(saved.name)} / ${String(query)}: ${error instanceof Error?error.message:String(error)}`); }
+      }
+      const allowedTypes=(Array.isArray(saved.property_types)?saved.property_types:[]).map((v:unknown)=>String(v).toLowerCase());
+      const filtered=[...collected.values()].filter(row=>{
+        if(row.rentPeriod&&row.rentPeriod!=="pcm")return false;
+        if(row.bedrooms!=null&&saved.min_beds!=null&&row.bedrooms<Number(saved.min_beds))return false;
+        if(row.bedrooms!=null&&saved.max_beds!=null&&row.bedrooms>Number(saved.max_beds))return false;
+        if(allowedTypes.length&&!allowedTypes.some((v:string)=>v==="apartment"?row.kind==="flat":v==="house"?["terraced","semi-detached","detached","bungalow"].includes(row.kind??""):v===(row.kind??"")))return false;
+        return true;
+      });
+      for(const row of filtered){
+        listingsSeen++;
+        try{
+          const existing=await getRows("properties",{select:"id,monthly_rent,listing_status",workspace_id:`eq.${workspaceId}`,source_url:`eq.${row.url}`,limit:"1"});
+          const rent=Number(row.price);
+          if(existing.length){
+            const prior=existing[0]!;
+            const oldRent=prior.monthly_rent==null?null:Number(prior.monthly_rent);
+            await patchRow("properties",{id:`eq.${prior.id}`,workspace_id:`eq.${workspaceId}`},{monthly_rent:rent,last_verified_at:new Date().toISOString(),listing_status:prior.listing_status==="unavailable"||prior.listing_status==="possibly_withdrawn"?"relisted":prior.listing_status});
+            if(oldRent!==null&&oldRent!==rent){
+              await postRow("pipeline_events",{workspace_id:workspaceId,property_id:prior.id,event_type:"monitor_price_changed",note:`Automated check: monthly rent changed from £${oldRent} to £${rent}. Source: ${row.url}`});
+              priceChanges++;
+            }
+          }else{
+            const inserted=await postRow("properties",{workspace_id:workspaceId,source_name:String(row.portal??"unknown"),source_listing_id:String(row.id??""),source_url:row.url,address:row.address??"Address not supplied",area:null,postcode:null,property_type:row.kind==="flat"?"apartment":["terraced","semi-detached","detached","bungalow"].includes(row.kind??"")?"house":"other",bedrooms:row.bedrooms??null,monthly_rent:rent,description:null,image_urls:row.image?[row.image]:[],permission_status:"unconfirmed",pipeline_stage:"discovered",last_verified_at:new Date().toISOString(),listing_status:"active"});
+            const propertyId=inserted[0]?.id;
+            if(propertyId)await postRow("pipeline_events",{workspace_id:workspaceId,property_id:propertyId,event_type:"monitor_new_listing",note:`Found by saved search “${String(saved.name)}”. Availability and landlord permission are unverified. Source: ${row.url}`});
+            newListings++;
+          }
+        }catch(error){errors.push(`Listing ${row.url}: ${error instanceof Error?error.message:String(error)}`);}
+      }
+    }
+    return send(res,200,JSON.stringify({ok:true,searchesRun,listingsSeen,newListings,priceChanges,locationsFailed,errors:errors.slice(0,20),note:"Absence is not treated as withdrawal because portal results may be incomplete. Reappearing previously withdrawn listings are marked relisted."}));
+  }
 
   if (path === "/api/search") {
     const query = String(body.location ?? "");
