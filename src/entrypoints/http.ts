@@ -169,7 +169,9 @@ async function main(): Promise<void> {
     }
 
     if (path.startsWith("/api/")) {
-      if (!authorized(req)) return send(res, 401, JSON.stringify({ error: "unauthorized" }));
+      // This endpoint authenticates the Supabase session and workspace itself;
+      // all legacy API routes remain protected by the private UK property token.
+      if (path !== "/api/saved-search" && !authorized(req)) return send(res, 401, JSON.stringify({ error: "unauthorized" }));
       try {
         return await handleApi(path, req, res, ctx);
       } catch (err) {
