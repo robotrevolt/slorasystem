@@ -40,7 +40,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
 </section>
 <section class="panel workspace hidden" id="workspacePanel">
 <div class="workspace-head"><div><div class="eyebrow">Your workspace</div><h2 id="welcome">Welcome</h2><p class="muted" id="accountEmail"></p></div><button class="secondary" id="signOut" type="button">Sign out</button></div>
-<div id="workspaceList"><label for="workspaceSelect">Choose workspace</label><select id="workspaceSelect" aria-label="Choose workspace"></select></div>
+<div id="workspaceList"><label for="workspaceSelect">Choose workspace</label><select id="workspaceSelect" aria-label="Choose workspace"></select><button class="secondary" id="showCreateWorkspace" type="button" style="margin:12px 0 0">Create another workspace</button></div>
 <div class="section hidden" id="propertySection"><div class="eyebrow">Sourcing workspace</div><h2>Capture a property</h2><p class="muted">Add a listing manually and keep its source link and permission status attached.</p><form id="propertyForm"><div class="form-grid"><div class="full"><label for="propertyAddress">Address or listing title</label><input id="propertyAddress" required maxlength="240" placeholder="e.g. 2-bed apartment, Deansgate"></div><div><label for="propertyArea">Area</label><input id="propertyArea" maxlength="120" placeholder="Manchester city centre"></div><div><label for="propertyPostcode">Postcode</label><input id="propertyPostcode" maxlength="12" placeholder="M1 1AA"></div><div><label for="propertyRent">Monthly rent (£)</label><input id="propertyRent" type="number" min="0" step="0.01" required placeholder="1200"></div><div><label for="propertyBeds">Bedrooms</label><input id="propertyBeds" type="number" min="0" max="20" step="1" placeholder="2"></div><div><label for="propertyType">Property type</label><select id="propertyType"><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="other">Other</option></select></div><div><label for="permissionStatus">Short-let permission</label><select id="permissionStatus"><option value="unconfirmed">Not confirmed (including verbal indication only)</option><option value="advertised">Advertised as short-let</option><option value="confirmed">Written permission confirmed</option><option value="refused">Refused</option></select></div><div class="full"><label for="propertyUrl">Original listing URL</label><input id="propertyUrl" type="url" required placeholder="https://…"></div><div class="full"><label for="propertyDescription">Notes</label><input id="propertyDescription" maxlength="2000" placeholder="Agent details, condition, restrictions…"></div></div><button class="primary" id="saveProperty" type="submit">Save property</button></form><div class="status" id="propertyStatus" role="status" aria-live="polite"></div><div class="section"><div class="workspace-head"><h2>Saved properties</h2><button class="secondary" id="refreshProperties" type="button">Refresh</button></div><div class="property-list" id="propertyList"></div></div></div>
 <div id="createArea" class="hidden"><label for="workspaceName">Workspace name</label><input id="workspaceName" maxlength="80" value="LoraLocating"><button class="primary" id="createWorkspace" type="button">Create workspace</button></div>
 <div class="status" id="workspaceStatus" role="status" aria-live="polite"></div>
@@ -96,11 +96,13 @@ async function loadWorkspaces(){
  status("workspaceStatus",data.length>1?"Workspace access confirmed. Choose which workspace to use.":"Workspace access confirmed.");
  await loadProperties();
 }
+$("showCreateWorkspace").addEventListener("click",()=>{$("createArea").classList.remove("hidden");$("workspaceName").focus();});
 $("createWorkspace").addEventListener("click",async()=>{
  const button=$("createWorkspace");button.disabled=true;status("workspaceStatus","Creating your workspace…");
  try{
-  const {error}=await supabase.rpc("create_workspace",{workspace_name:$("workspaceName").value.trim()});
+  const {data,error}=await supabase.rpc("create_workspace",{workspace_name:$("workspaceName").value.trim()});
   if(error)throw error;
+  if(data)activeWorkspaceId=data;
   await loadWorkspaces();
  }catch(error){status("workspaceStatus",error.message,true)}finally{button.disabled=false}
 });
