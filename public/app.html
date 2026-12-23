@@ -71,12 +71,18 @@ $("loginForm").addEventListener("submit",async(event)=>{
 });
 async function showSession(session){
  if(!session){authPanel.classList.remove("hidden");workspacePanel.classList.add("hidden");return}
+ workspacePreferenceKey="loralocating.activeWorkspace."+session.user.id;
  authPanel.classList.add("hidden");workspacePanel.classList.remove("hidden");
  $("accountEmail").textContent=session.user.email||"Signed in";
  $("welcome").textContent="Your LoraLocating workspace";
  await loadWorkspaces();
 }
 let activeWorkspaceId=null;
+let workspacePreferenceKey=null;
+function rememberWorkspace(id){
+ if(!workspacePreferenceKey||!id)return;
+ try{localStorage.setItem(workspacePreferenceKey,id)}catch{}
+}
 function safeHttpUrl(value){
  try{
   const parsed=new URL(value);
@@ -91,7 +97,11 @@ async function loadWorkspaces(){
  if(!data.length){$("createArea").classList.remove("hidden");$("propertySection").classList.add("hidden");status("workspaceStatus","You don’t have a workspace yet. Create one to get started.");return}
  $("createArea").classList.add("hidden");
  for(const item of data){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;select.append(option)}
- if(activeWorkspaceId && data.some(item=>item.id===activeWorkspaceId)){select.value=activeWorkspaceId}else{activeWorkspaceId=data[0].id;select.value=activeWorkspaceId}
+ let preferredWorkspaceId=activeWorkspaceId;
+ if(!preferredWorkspaceId&&workspacePreferenceKey){try{preferredWorkspaceId=localStorage.getItem(workspacePreferenceKey)}catch{}}
+ if(preferredWorkspaceId&&data.some(item=>item.id===preferredWorkspaceId)){activeWorkspaceId=preferredWorkspaceId}else{activeWorkspaceId=data[0].id}
+ select.value=activeWorkspaceId;
+ rememberWorkspace(activeWorkspaceId)
  $("propertySection").classList.remove("hidden");
  status("workspaceStatus",data.length>1?"Workspace access confirmed. Choose which workspace to use.":"Workspace access confirmed.");
  await loadProperties();
@@ -102,11 +112,11 @@ $("createWorkspace").addEventListener("click",async()=>{
  try{
   const {data,error}=await supabase.rpc("create_workspace",{workspace_name:$("workspaceName").value.trim()});
   if(error)throw error;
-  if(data)activeWorkspaceId=data;
+  if(data){activeWorkspaceId=data;rememberWorkspace(data)}
   await loadWorkspaces();
  }catch(error){status("workspaceStatus",error.message,true)}finally{button.disabled=false}
 });
-$("workspaceSelect").addEventListener("change",async()=>{activeWorkspaceId=$("workspaceSelect").value;await loadProperties()});
+$("workspaceSelect").addEventListener("change",async()=>{activeWorkspaceId=$("workspaceSelect").value;rememberWorkspace(activeWorkspaceId);await loadProperties()});
 async function loadProperties(){
  if(!activeWorkspaceId)return;status("propertyStatus","Loading saved properties…");
  const {data,error}=await supabase.from("properties").select("id,address,area,postcode,property_type,bedrooms,monthly_rent,source_url,permission_status,pipeline_stage,listing_status,created_at").eq("workspace_id",activeWorkspaceId).order("created_at",{ascending:false}).limit(100);
