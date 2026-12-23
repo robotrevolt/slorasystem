@@ -61,6 +61,13 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
 <div class="eyebrow">Property intelligence</div><h2 id="analystTitle">Property Analyst</h2>
 <p class="muted">Build a transparent first-pass rent-to-rent assessment. Enter your own assumptions; no market rates or occupancy figures are invented.</p>
 <div class="section" style="margin-top:14px">
+<h3>Market intelligence</h3>
+<p class="muted">Retrieve UK short-let market benchmarks and a property-level 12-month revenue projection. This uses an estimated 54 PMI credits per research run and stores the source evidence in this workspace.</p>
+<button class="secondary" id="researchMarket" type="button">Research this property (PMI)</button>
+<div class="status" id="marketStatus" role="status" aria-live="polite"></div>
+<div id="marketResults" class="hidden"></div>
+</div>
+<div class="section" style="margin-top:14px">
 <h3>Conservative scenario</h3><p class="muted">Enter cautious, evidence-based assumptions for a weaker trading month.</p>
 <div class="form-grid"><div><label for="conservativeNightly">Nightly rate (£)</label><input id="conservativeNightly" type="number" min="1" step="1" placeholder="Your researched rate"></div><div><label for="conservativeOccupancy">Occupancy (%)</label><input id="conservativeOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 45"></div><div class="full"><label for="conservativeCosts">Other monthly costs (£)</label><input id="conservativeCosts" type="number" min="0" step="1" placeholder="All operating costs except rent"></div></div>
 </div>
@@ -281,12 +288,60 @@ $("propertyForm").addEventListener("submit",async(event)=>{
  try{const {error}=await supabase.from("properties").insert(record);if(error)throw error;$("propertyForm").reset();$("propertyType").value="apartment";$("permissionStatus").value="unconfirmed";status("propertyStatus","Property saved.");await loadProperties()}catch(error){status("propertyStatus",error.message,true)}finally{button.disabled=false}
 });
 let selectedAnalysisProperty=null;
+function metricLine(label,value){const row=document.createElement("div");row.className="property-meta";row.textContent=label+": "+value;return row}
+function renderMarketResearch(data){
+ const root=$("marketResults");root.replaceChildren();
+ const market=data.market||{},summary=market.summary||{},estimate=data.estimate||{},monthly=estimate.projected_monthly||{},annual=estimate.projected_annual||{},grade=market.grade||{};
+ const section=document.createElement("div");section.className="section";
+ const title=document.createElement("h3");title.textContent="Property-level projection · "+data.provider;section.append(title);
+ section.append(metricLine("Resolved address",data.resolvedAddress||"Not supplied"));
+ section.append(metricLine("12-month projected revenue",money(annual.revenue??0)));
+ section.append(metricLine("Projected average nightly rate",money(monthly.adr??0)));
+ section.append(metricLine("Projected occupancy",Number(monthly.occupancy_pct??0).toFixed(1)+"%"));
+ section.append(metricLine("Projected monthly revenue",money(monthly.revenue_pcm??0)));
+ section.append(metricLine("Provider confidence",estimate.confidence||"Not supplied"));
+ const comp=estimate.comps||{};section.append(metricLine("Comparable sample",String(comp.listings_sampled??"Not disclosed")+(comp.radius_m?" within "+comp.radius_m+"m":"")));
+ const marketTitle=document.createElement("h3");marketTitle.textContent="Area market benchmark · "+(market.location||data.outcode);section.append(marketTitle);
+ section.append(metricLine("Area ADR",money(summary.adr??0)));
+ section.append(metricLine("Area occupancy",Number(summary.occupancy_pct??0).toFixed(1)+"%"));
+ section.append(metricLine("Area RevPAR",money(summary.revpar??0)));
+ section.append(metricLine("Active listings",String(summary.active_listings??"Not supplied")));
+ section.append(metricLine("Market grade",grade.letter?grade.letter+" ("+grade.score_0_100+"/100)":"Not supplied"));
+ const caveat=document.createElement("p");caveat.className="note";caveat.textContent="Provider model output, not guaranteed achievable revenue. It does not establish landlord permission, building consent, legal compliance or actual bookings. Check the comparable sample, property details, operating costs and seasonal breakdown before using these figures in the financial scenarios.";section.append(caveat);
+ const retrieved=document.createElement("p");retrieved.className="note";retrieved.textContent="Source: Property Market Intel · Retrieved "+new Date(data.retrievedAt).toLocaleString("en-GB")+" · Estimated 54 API credits.";section.append(retrieved);
+ root.append(section);root.classList.remove("hidden");
+}
+$("researchMarket").addEventListener("click",async()=>{
+ if(!selectedAnalysisProperty||!activeWorkspaceId)return;
+ const button=$("researchMarket"),workspaceId=activeWorkspaceId,propertyId=selectedAnalysisProperty;
+ button.disabled=true;status("marketStatus","Resolving the property and retrieving market evidence…");
+ $("marketResults").classList.add("hidden");
+ try{
+  const {data:{session}}=await supabase.auth.getSession();
+  if(!session?.access_token)throw new Error("Your sign-in has expired. Please sign in again.");
+  const response=await fetch("/api/market-intelligence",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({workspaceId,propertyId})});
+  const payload=await response.json();
+  if(!response.ok)throw new Error(payload.error||"Market research failed.");
+  if(payload.needsAddressReview){
+   const box=document.createElement("div");box.className="tile";box.append(metricLine("Address searched",payload.addressQuery||""));box.append(metricLine("Result","Address needs manual verification; no 50-credit estimate was purchased."));
+   for(const candidate of payload.candidates||[])box.append(metricLine(candidate.address,"UPRN "+candidate.uprn+" · match "+Math.round(candidate.score*100)+"%"));
+   $("marketResults").replaceChildren(box);$("marketResults").classList.remove("hidden");
+   status("marketStatus",payload.message,true);return;
+  }
+  renderMarketResearch(payload);
+  status("marketStatus","Market research retrieved and saved to this workspace.");
+ }catch(error){status("marketStatus",error.message||"Could not retrieve market research.",true)}
+ finally{button.disabled=false}
+});
+
 let currentUserId=null;
 const money=value=>"£"+Number(value).toLocaleString("en-GB",{maximumFractionDigits:0});
 $("propertyList").addEventListener("click",event=>{
  const button=event.target.closest("[data-analyse-property]");
  if(!button)return;
  selectedAnalysisProperty=button.dataset.analyseProperty;
+ $("marketResults").classList.add("hidden");
+ status("marketStatus","Ready to research this property.");
  const title=button.closest(".property-row").querySelector("strong").textContent;
  $("analystTitle").textContent="Assessment: "+title;
  $("analystSection").classList.remove("hidden");
