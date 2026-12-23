@@ -290,8 +290,14 @@ async function loadProperties(){
  if(!activeWorkspaceId)return;status("propertyStatus","Loading and ranking saved properties…");
  const {data,error}=await supabase.from("properties").select("id,address,area,postcode,property_type,bedrooms,monthly_rent,source_url,permission_status,pipeline_stage,listing_status,created_at").eq("workspace_id",activeWorkspaceId).order("created_at",{ascending:false}).limit(100);
  if(error){status("propertyStatus",error.message,true);return}
+ window.loraProperties=data;
+ $("kpiProperties").textContent=String(data.length);
+ $("kpiShortlisted").textContent=String(data.filter(p=>["shortlisted","negotiation","due_diligence","agreement_checks"].includes(p.pipeline_stage)).length);
+ $("kpiPermission").textContent=String(data.filter(p=>p.permission_status==="confirmed").length);
+ const rents=data.map(p=>Number(p.monthly_rent)).filter(v=>Number.isFinite(v)&&v>0);
+ $("kpiRent").textContent=rents.length?"£"+Math.round(rents.reduce((a,b)=>a+b,0)/rents.length).toLocaleString("en-GB"):"—";
  const list=$("propertyList");list.replaceChildren();
- if(!data.length){list.textContent="No properties saved yet.";status("propertyStatus","");return}
+ if(!data.length){list.innerHTML='<div class="empty-state">No properties saved yet. Run a saved search or capture a property above.</div>';status("propertyStatus","");return}
  const scored=data.map(p=>{
   let score=0;const reasons=[];const gaps=[];
   if(p.bedrooms===2){score+=25;reasons.push("2-bed target")}else if(p.bedrooms===1){score+=18;reasons.push("1-bed option")}else if(p.bedrooms===3){score+=20;reasons.push("3-bed option")}else if(p.bedrooms==null){gaps.push("bedroom count missing")}else{score+=10;gaps.push("outside priority bedroom range")}
@@ -303,18 +309,29 @@ async function loadProperties(){
   score=Math.max(0,Math.min(100,score));if(p.permission_status!=="confirmed")score=Math.min(score,49);
   return {...p,screenScore:score,screenReasons:reasons,screenGaps:gaps};
  }).sort((a,b)=>b.screenScore-a.screenScore);
- for(const p of scored){
-  const card=document.createElement("article");card.className="property-row";
+ const query=($("propertyFilter")?.value||"").trim().toLowerCase(),stage=($("stageFilter")?.value||""),permission=($("permissionFilter")?.value||"");
+ const visible=scored.filter(p=>{
+  const hay=[p.address,p.area,p.postcode,p.source_name].filter(Boolean).join(" ").toLowerCase();
+  return (!query||hay.includes(query))&&(!stage||p.pipeline_stage===stage)&&(!permission||p.permission_status===permission);
+ });
+ for(const p of visible){
+  const card=document.createElement("article");card.className="property-row";card.dataset.propertyId=p.id;
   const top=document.createElement("div");top.className="property-top";
   const title=document.createElement("strong");title.textContent=p.address||"Untitled property";
-  const tag=document.createElement("span");tag.className="tag";tag.textContent=p.screenScore+"/100 screening";top.append(title,tag);
+  const tag=document.createElement("span");tag.className="tag "+(p.permission_status==="confirmed"?"good":p.permission_status==="refused"?"bad":"warn");tag.textContent=p.screenScore+"/100 screening";top.append(title,tag);
   const meta=document.createElement("div");meta.className="property-meta";const rent=p.monthly_rent==null?"Rent not set":"£"+Number(p.monthly_rent).toLocaleString("en-GB")+"/month";
   meta.textContent=[p.area,p.postcode,p.bedrooms==null?null:p.bedrooms+" bed",rent,(p.permission_status||"unknown").replace("_"," ")].filter(Boolean).join(" · ");card.append(top,meta);
   const explanation=document.createElement("div");explanation.className="property-meta";explanation.style.marginTop="8px";explanation.textContent="Fit: "+(p.screenReasons.join(", ")||"limited listing details")+". "+(p.screenGaps.length?"Check: "+p.screenGaps.join("; ")+".":"No screening gaps recorded.");card.append(explanation);
   const safeUrl=safeHttpUrl(p.source_url);if(safeUrl){const link=document.createElement("a");link.href=safeUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open original listing";link.style.color="var(--gold)";link.style.fontSize="13px";card.append(link)}
-  const analyseButton=document.createElement("button");analyseButton.type="button";analyseButton.className="secondary";analyseButton.textContent="Analyse property";analyseButton.style.marginTop="12px";analyseButton.dataset.analyseProperty=p.id;card.append(analyseButton);list.append(card);
+  const actions=document.createElement("div");actions.className="property-actions";
+  const stageSelect=document.createElement("select");stageSelect.setAttribute("aria-label","Update pipeline stage");stageSelect.dataset.propertyStage=p.id;
+  const stages=[["discovered","Discovered"],["under_review","Under review"],["shortlisted","Shortlisted"],["landlord_contacted","Landlord contacted"],["permission_pending","Permission pending"],["viewing_scheduled","Viewing scheduled"],["viewing_completed","Viewing completed"],["negotiation","Negotiation"],["due_diligence","Due diligence"],["agreement_checks","Agreement checks"],["signed","Signed"],["onboarded","Onboarded"],["rejected","Rejected"],["withdrawn","Withdrawn"]];
+  for(const [value,label] of stages){const option=document.createElement("option");option.value=value;option.textContent=label;stageSelect.append(option)}stageSelect.value=p.pipeline_stage||"discovered";
+  const analyseButton=document.createElement("button");analyseButton.type="button";analyseButton.className="secondary";analyseButton.textContent="Open investment analysis";analyseButton.dataset.analyseProperty=p.id;
+  actions.append(stageSelect,analyseButton);card.append(actions);list.append(card);
  }
- status("propertyStatus",data.length+" properties ranked by preliminary fit. This is not a profitability forecast; unconfirmed permission remains a blocker.");
+ if(!visible.length)list.innerHTML='<div class="empty-state">No saved properties match these filters.</div>';
+ status("propertyStatus",visible.length+" of "+data.length+" properties shown · preliminary fit ranking only. Unconfirmed permission remains a blocker.");
 }
 $("propertyForm").addEventListener("submit",async(event)=>{
  event.preventDefault();if(!activeWorkspaceId)return;const button=$("saveProperty");button.disabled=true;status("propertyStatus","Saving property…");
@@ -483,6 +500,25 @@ $("runAnalysis").addEventListener("click",async()=>{
   $("analystResults").innerHTML='<div class="section"><h2>Three-scenario assessment</h2><p class="muted">Rules-based screening · Low confidence · All figures use your entered assumptions, not verified market data.</p><div class="cards">'+scenarioHtml+'</div>'+riskHtml+'<h3>Evidence still required</h3><ul>'+computed[1].missing.map(x=>'<li>'+x+'</li>').join("")+'</ul><p class="note">Compare the downside, base case and upside rather than relying on one forecast. ROI is annual operating profit divided by one-off startup costs. This is before tax, financing and any costs you have not entered. A permission status other than confirmed caps each score at 49/100; the app does not verify permission evidence.</p></div>';
   $("analystResults").classList.remove("hidden");status("analystStatus","All three scenario assessments saved to this workspace.");
  }catch(error){status("analystStatus",error.message||"Could not save assessments.",true)}finally{button.disabled=false}
+});
+document.addEventListener("click",event=>{
+ const nav=event.target.closest("[data-scroll-to]");
+ if(nav){const target=$(nav.dataset.scrollTo);if(target){target.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll("#workspaceNav button").forEach(b=>b.classList.toggle("active",b===nav))}}
+});
+$("refreshDashboard").addEventListener("click",()=>{void loadProperties();void loadSavedSearches()});
+for(const id of ["propertyFilter","stageFilter","permissionFilter"]){$(id).addEventListener(id==="propertyFilter"?"input":"change",()=>{if(window.loraProperties)void loadProperties()})}
+$("propertyList").addEventListener("change",async event=>{
+ const select=event.target.closest("[data-property-stage]");if(!select)return;
+ const propertyId=select.dataset.propertyStage,newStage=select.value,previous=(window.loraProperties||[]).find(p=>p.id===propertyId)?.pipeline_stage;
+ select.disabled=true;
+ try{
+  const {error}=await supabase.from("properties").update({pipeline_stage:newStage}).eq("id",propertyId).eq("workspace_id",activeWorkspaceId);
+  if(error)throw error;
+  const {error:eventError}=await supabase.from("pipeline_events").insert({workspace_id:activeWorkspaceId,property_id:propertyId,event_type:"stage_changed",note:"Pipeline stage changed from "+(previous||"unknown")+" to "+newStage.replaceAll("_"," ")+".",created_by:currentUserId});
+  if(eventError)console.warn("Stage updated; activity event could not be saved:",eventError.message);
+  status("propertyStatus","Pipeline stage updated.");await loadProperties();
+ }catch(error){status("propertyStatus",error.message||"Could not update pipeline stage.",true);await loadProperties()}
+ finally{select.disabled=false}
 });
 $("refreshProperties").addEventListener("click",()=>void loadProperties());
 $("signOut").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut();if(error)status("workspaceStatus",error.message,true)});
