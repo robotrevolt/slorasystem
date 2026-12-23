@@ -42,10 +42,24 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
 <div class="workspace-head"><div><div class="eyebrow">Your workspace</div><h2 id="welcome">Welcome</h2><p class="muted" id="accountEmail"></p></div><button class="secondary" id="signOut" type="button">Sign out</button></div>
 <div id="workspaceList"><label for="workspaceSelect">Choose workspace</label><select id="workspaceSelect" aria-label="Choose workspace"></select><button class="secondary" id="showCreateWorkspace" type="button" style="margin:12px 0 0">Create another workspace</button></div>
 <div class="section hidden" id="propertySection"><div class="eyebrow">Sourcing workspace</div><h2>Capture a property</h2><p class="muted">Add a listing manually and keep its source link and permission status attached.</p><form id="propertyForm"><div class="form-grid"><div class="full"><label for="propertyAddress">Address or listing title</label><input id="propertyAddress" required maxlength="240" placeholder="e.g. 2-bed apartment, Deansgate"></div><div><label for="propertyArea">Area</label><input id="propertyArea" maxlength="120" placeholder="Manchester city centre"></div><div><label for="propertyPostcode">Postcode</label><input id="propertyPostcode" maxlength="12" placeholder="M1 1AA"></div><div><label for="propertyRent">Monthly rent (£)</label><input id="propertyRent" type="number" min="0" step="0.01" required placeholder="1200"></div><div><label for="propertyBeds">Bedrooms</label><input id="propertyBeds" type="number" min="0" max="20" step="1" placeholder="2"></div><div><label for="propertyType">Property type</label><select id="propertyType"><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="other">Other</option></select></div><div><label for="permissionStatus">Short-let permission</label><select id="permissionStatus"><option value="unconfirmed">Not confirmed (including verbal indication only)</option><option value="advertised">Advertised as short-let</option><option value="confirmed">Written permission confirmed</option><option value="refused">Refused</option></select></div><div class="full"><label for="propertyUrl">Original listing URL</label><input id="propertyUrl" type="url" required placeholder="https://…"></div><div class="full"><label for="propertyDescription">Notes</label><input id="propertyDescription" maxlength="2000" placeholder="Agent details, condition, restrictions…"></div></div><button class="primary" id="saveProperty" type="submit">Save property</button></form><div class="status" id="propertyStatus" role="status" aria-live="polite"></div><div class="section"><div class="workspace-head"><h2>Saved properties</h2><button class="secondary" id="refreshProperties" type="button">Refresh</button></div><div class="property-list" id="propertyList"></div></div></div>
+<div class="section hidden" id="analystSection">
+<div class="eyebrow">Property intelligence</div><h2 id="analystTitle">Property Analyst</h2>
+<p class="muted">Build a transparent first-pass rent-to-rent assessment. Enter your own assumptions; no market rates or occupancy figures are invented.</p>
+<div class="form-grid">
+<div><label for="analystNightly">Assumed nightly rate (£)</label><input id="analystNightly" type="number" min="1" step="1" placeholder="Enter a researched rate" required></div>
+<div><label for="analystOccupancy">Assumed occupancy (%)</label><input id="analystOccupancy" type="number" min="1" max="100" step="1" placeholder="e.g. 60" required></div>
+<div><label for="analystOtherCosts">Other monthly operating costs (£)</label><input id="analystOtherCosts" type="number" min="0" step="1" placeholder="Utilities, internet, insurance, cleaning etc." required></div>
+<div><label for="analystStartup">Estimated startup costs (£)</label><input id="analystStartup" type="number" min="0" step="1" placeholder="Furnishing, deposit, setup etc." required></div>
+<div class="full"><label for="analystEvidence">Evidence and assumptions</label><input id="analystEvidence" maxlength="1200" placeholder="Add comparable listings, agent confirmation, costs or research links"></div>
+</div>
+<button class="primary" id="runAnalysis" type="button">Calculate assessment</button>
+<div class="status" id="analystStatus" role="status" aria-live="polite"></div>
+<div id="analystResults" class="hidden"></div>
+</div>
 <div id="createArea" class="hidden"><label for="workspaceName">Workspace name</label><input id="workspaceName" maxlength="80" value="LoraLocating"><button class="primary" id="createWorkspace" type="button">Create workspace</button></div>
 <div class="status" id="workspaceStatus" role="status" aria-live="polite"></div>
 <div class="cards"><div class="tile"><strong>Property Finder</strong><small>Source and organise opportunities</small></div><div class="tile"><strong>AI Property Analyst</strong><small>Assess suitability and risk</small></div><div class="tile"><strong>Financial Calculator</strong><small>Model costs, revenue and returns</small></div><div class="tile"><strong>Saved Properties</strong><small>Keep a shortlist in one place</small></div></div>
-<p class="note">This is the first workspace foundation. Manual property capture and saved-property viewing are available; automated sourcing, AI analysis and financial modelling are still to come.</p>
+<p class="note">Property capture and saved-property viewing are available. The first analyst provides transparent, assumption-led screening; AI-generated research and automated sourcing are still to come.</p>
 </section>
 </main>
 <script type="module">
@@ -72,6 +86,7 @@ $("loginForm").addEventListener("submit",async(event)=>{
 async function showSession(session){
  if(!session){authPanel.classList.remove("hidden");workspacePanel.classList.add("hidden");return}
  workspacePreferenceKey="loralocating.activeWorkspace."+session.user.id;
+ currentUserId=session.user.id;
  authPanel.classList.add("hidden");workspacePanel.classList.remove("hidden");
  $("accountEmail").textContent=session.user.email||"Signed in";
  $("welcome").textContent="Your LoraLocating workspace";
@@ -123,7 +138,7 @@ async function loadProperties(){
  if(error){status("propertyStatus",error.message,true);return}
  const list=$("propertyList");list.replaceChildren();
  if(!data.length){list.textContent="No properties saved yet.";status("propertyStatus","");return}
- for(const p of data){const card=document.createElement("article");card.className="property-row";const top=document.createElement("div");top.className="property-top";const title=document.createElement("strong");title.textContent=p.address||"Untitled property";const tag=document.createElement("span");tag.className="tag";tag.textContent=(p.permission_status||"unknown").replace("_"," ");top.append(title,tag);const meta=document.createElement("div");meta.className="property-meta";const rent=p.monthly_rent==null?"Rent not set":"£"+Number(p.monthly_rent).toLocaleString("en-GB")+"/month";meta.textContent=[p.area,p.postcode,p.bedrooms==null?null:p.bedrooms+" bed",rent].filter(Boolean).join(" · ");const safeUrl=safeHttpUrl(p.source_url);if(safeUrl){const link=document.createElement("a");link.href=safeUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open original listing";link.style.color="var(--gold)";link.style.fontSize="13px";card.append(top,meta,link)}else{const invalid=document.createElement("div");invalid.className="property-meta";invalid.textContent="Original listing link is invalid or unsupported.";card.append(top,meta,invalid)}list.append(card)}
+ for(const p of data){const card=document.createElement("article");card.className="property-row";const top=document.createElement("div");top.className="property-top";const title=document.createElement("strong");title.textContent=p.address||"Untitled property";const tag=document.createElement("span");tag.className="tag";tag.textContent=(p.permission_status||"unknown").replace("_"," ");top.append(title,tag);const meta=document.createElement("div");meta.className="property-meta";const rent=p.monthly_rent==null?"Rent not set":"£"+Number(p.monthly_rent).toLocaleString("en-GB")+"/month";meta.textContent=[p.area,p.postcode,p.bedrooms==null?null:p.bedrooms+" bed",rent].filter(Boolean).join(" · ");const safeUrl=safeHttpUrl(p.source_url);if(safeUrl){const link=document.createElement("a");link.href=safeUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open original listing";link.style.color="var(--gold)";link.style.fontSize="13px";card.append(top,meta,link)}else{const invalid=document.createElement("div");invalid.className="property-meta";invalid.textContent="Original listing link is invalid or unsupported.";card.append(top,meta,invalid)}const analyseButton=document.createElement("button");analyseButton.type="button";analyseButton.className="secondary";analyseButton.textContent="Analyse property";analyseButton.style.marginTop="12px";analyseButton.dataset.analyseProperty=p.id;card.append(analyseButton);list.append(card)}
  status("propertyStatus",data.length+" saved propert"+(data.length===1?"y":"ies")+" loaded.");
 }
 $("propertyForm").addEventListener("submit",async(event)=>{
@@ -135,6 +150,63 @@ $("propertyForm").addEventListener("submit",async(event)=>{
  if(!Number.isFinite(rent)||rent<=0){status("propertyStatus","Enter a monthly rent greater than £0.",true);button.disabled=false;return}
  const record={workspace_id:activeWorkspaceId,source_name:"Manual entry",source_url:sourceUrl,image_urls:[],address:$("propertyAddress").value.trim(),area:$("propertyArea").value.trim()||null,postcode:rawPostcode?rawPostcode.toUpperCase():null,property_type:$("propertyType").value,bedrooms:rawBeds===""?null:Number(rawBeds),monthly_rent:rent,description:$("propertyDescription").value.trim()||null,permission_status:$("permissionStatus").value,pipeline_stage:"discovered",listing_status:"active"};
  try{const {error}=await supabase.from("properties").insert(record);if(error)throw error;$("propertyForm").reset();$("propertyType").value="apartment";$("permissionStatus").value="unconfirmed";status("propertyStatus","Property saved.");await loadProperties()}catch(error){status("propertyStatus",error.message,true)}finally{button.disabled=false}
+});
+let selectedAnalysisProperty=null;
+let currentUserId=null;
+const money=value=>"£"+Number(value).toLocaleString("en-GB",{maximumFractionDigits:0});
+$("propertyList").addEventListener("click",event=>{
+ const button=event.target.closest("[data-analyse-property]");
+ if(!button)return;
+ selectedAnalysisProperty=button.dataset.analyseProperty;
+ const title=button.closest(".property-row").querySelector("strong").textContent;
+ $("analystTitle").textContent="Assessment: "+title;
+ $("analystSection").classList.remove("hidden");
+ $("analystResults").classList.add("hidden");
+ status("analystStatus","Enter researched assumptions below. The listing rent is included automatically.");
+ $("analystSection").scrollIntoView({behavior:"smooth",block:"start"});
+});
+$("runAnalysis").addEventListener("click",async()=>{
+ if(!selectedAnalysisProperty||!activeWorkspaceId)return;
+ const nightly=Number($("analystNightly").value),occupancy=Number($("analystOccupancy").value),otherCosts=Number($("analystOtherCosts").value),startup=Number($("analystStartup").value);
+ if(!Number.isFinite(nightly)||nightly<=0||!Number.isFinite(occupancy)||occupancy<=0||occupancy>100||!Number.isFinite(otherCosts)||otherCosts<0||!Number.isFinite(startup)||startup<0){status("analystStatus","Enter a nightly rate above £0, occupancy from 1–100%, and costs/startup costs of £0 or more.",true);return}
+ const button=$("runAnalysis");button.disabled=true;status("analystStatus","Calculating and saving your assessment…");
+ try{
+  const {data:property,error:propertyError}=await supabase.from("properties").select("id,address,area,bedrooms,monthly_rent,property_type,permission_status,source_url").eq("id",selectedAnalysisProperty).eq("workspace_id",activeWorkspaceId).single();
+  if(propertyError)throw propertyError;
+  const days=30.4,monthlyRevenue=nightly*days*(occupancy/100),monthlyCosts=Number(property.monthly_rent||0)+otherCosts,monthlyProfit=monthlyRevenue-monthlyCosts;
+  const breakEven=nightly>0?(monthlyCosts/(nightly*days))*100:100;
+  const roi=startup>0?(monthlyProfit*12/startup)*100:null;
+  const rentRatio=monthlyRevenue>0?Number(property.monthly_rent||0)/monthlyRevenue:1;
+  const profitMargin=monthlyRevenue>0?monthlyProfit/monthlyRevenue:0;
+  let score=0;
+  score+=rentRatio<=.25?30:rentRatio<=.35?23:rentRatio<=.45?14:rentRatio<=.6?6:0;
+  score+=profitMargin>=.3?25:profitMargin>=.2?19:profitMargin>=.1?11:profitMargin>0?5:0;
+  score+=breakEven<=45?20:breakEven<=60?15:breakEven<=75?8:0;
+  score+=property.bedrooms>=2?10:property.bedrooms===1?6:3;
+  score+=property.property_type==="apartment"?10:6;
+  score+=property.permission_status==="confirmed"?5:0;
+  if(property.permission_status==="refused")score=Math.min(score,10);
+  else if(property.permission_status!=="confirmed")score=Math.min(score,49);
+  score=Math.max(0,Math.min(100,Math.round(score)));
+  const risks=[];
+  if(property.permission_status!=="confirmed")risks.push("No verified written landlord/freeholder permission for short-term letting. Treat as a blocker; do not proceed on verbal or advertised claims alone.");
+  if(breakEven>70)risks.push("Break-even occupancy is high, leaving limited room for quiet periods.");
+  if(monthlyProfit<=0)risks.push("The entered assumptions produce zero or negative monthly operating profit.");
+  if(rentRatio>.35)risks.push("Rent consumes more than 35% of projected gross revenue.");
+  if(startup===0)risks.push("Startup costs are entered as £0; ROI cannot be calculated reliably until setup costs are estimated.");
+  const missing=[];
+  if(!property.area)missing.push("Precise location and comparable short-let evidence.");
+  missing.push("Written landlord and, where relevant, freeholder/building-management permission.");
+  missing.push("Verified nightly-rate and occupancy comparables for the exact area and property type.");
+  missing.push("Confirmed utility, cleaning, insurance, platform, council-tax/business-rates and maintenance costs.");
+  const assumptions={days_per_month:days,nightly_rate_source:"User-entered assumption; not independently verified",occupancy_source:"User-entered assumption; not independently verified",other_monthly_costs_excludes_rent:true,evidence_note:$("analystEvidence").value.trim(),rent:property.monthly_rent};
+  const confidence="low";
+  const record={workspace_id:activeWorkspaceId,property_id:property.id,scenario:"user_assumption_base",nightly_rate:nightly,occupancy_percent:occupancy,monthly_revenue:monthlyRevenue,monthly_costs:monthlyCosts,monthly_profit:monthlyProfit,startup_cost:startup,break_even_occupancy:breakEven,roi_percent:roi,investment_score:score,confidence,assumptions,risks,missing_information:missing,created_by:currentUserId};
+  const {error:saveError}=await supabase.from("property_analyses").insert(record);
+  if(saveError)throw saveError;
+  $("analystResults").innerHTML='<div class="section"><h2>Assessment results</h2><p class="muted">Preliminary rules-based assessment · Low confidence · Based on your assumptions, not verified market data.</p><div class="cards"><div class="tile"><strong>'+money(monthlyRevenue)+'</strong><small>Projected monthly revenue</small></div><div class="tile"><strong>'+money(monthlyCosts)+'</strong><small>Monthly costs including rent</small></div><div class="tile"><strong>'+money(monthlyProfit)+'</strong><small>Projected monthly profit</small></div><div class="tile"><strong>'+breakEven.toFixed(1)+'%</strong><small>Break-even occupancy</small></div><div class="tile"><strong>'+(roi===null?"Not available":roi.toFixed(1)+"%")+'</strong><small>Annual ROI on startup costs</small></div><div class="tile"><strong>'+score+'/100</strong><small>Preliminary suitability score</small></div></div><h3>Key risks</h3><ul>'+risks.map(x=>'<li>'+x+'</li>').join("")+'</ul><h3>Still needs verifying</h3><ul>'+missing.map(x=>'<li>'+x+'</li>').join("")+'</ul><p class="note">Score is a screening aid, not a prediction. A non-confirmed permission status caps the score at 49/100. Revenue excludes VAT/tax treatment and all unentered costs.</p></div>';
+  $("analystResults").classList.remove("hidden");status("analystStatus","Assessment saved to this workspace.");
+ }catch(error){status("analystStatus",error.message||"Could not save assessment.",true)}finally{button.disabled=false}
 });
 $("refreshProperties").addEventListener("click",()=>void loadProperties());
 $("signOut").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut();if(error)status("workspaceStatus",error.message,true)});
