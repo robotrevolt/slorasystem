@@ -96,7 +96,10 @@ input,select{background:#11140f;border-color:#3b4235}input:focus,select:focus{bo
 <div><label for="searchTypes">Property types (comma separated)</label><input id="searchTypes" maxlength="200" value="apartment, house"></div>
 <div><label for="searchCadence">Preferred interval (hours, not scheduled)</label><select id="searchCadence"><option value="6">6 hours</option><option value="12" selected>12 hours</option><option value="24">24 hours</option><option value="48">48 hours</option></select></div>
 </div><button class="primary" id="saveSearch" type="submit">Save search criteria</button></form>
-<div class="status" id="savedSearchStatus" role="status" aria-live="polite"></div><div id="savedSearchList" class="property-list"></div>
+<div class="section" id="monitoringPanel">
+<div class="workspace-head"><div><h3>Listing monitor</h3><p class="muted">Re-run enabled searches, save newly discovered rentals and record asking-rent changes. This is an on-demand check, not an automatic schedule.</p></div><button class="secondary" id="runMonitor" type="button">Run monitor now</button></div>
+<div class="status" id="monitorStatus" role="status" aria-live="polite"></div>
+</div><div class="status" id="savedSearchStatus" role="status" aria-live="polite"></div><div id="savedSearchList" class="property-list"></div>
 </div>
 <div class="section hidden" id="analystSection">
 <div class="eyebrow">Property intelligence</div><h2 id="analystTitle">Property Analyst</h2>
@@ -277,6 +280,22 @@ $("savedSearchList").addEventListener("click",async(event)=>{
   status("savedSearchStatus",payload.count+" matching listings found · "+(payload.autoSaved||0)+" new leads saved automatically. "+(payload.saveErrors?.length?payload.saveErrors.length+" could not be saved.":"All new leads are in your workspace for screening."));
  }catch(error){status("savedSearchStatus",error.message||"Property search failed.",true)}
  finally{run.disabled=false}
+});
+$("runMonitor").addEventListener("click",async()=>{
+ const button=$("runMonitor"),workspaceId=activeWorkspaceId;
+ if(!workspaceId)return;
+ button.disabled=true;status("monitorStatus","Checking enabled saved searches across available portals…");
+ try{
+  const {data:{session}}=await supabase.auth.getSession();
+  if(!session?.access_token)throw new Error("Your sign-in has expired. Please sign in again.");
+  const response=await fetch("/api/monitor",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({workspaceId})});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||"The sourcing monitor could not run.");
+  if(activeWorkspaceId!==workspaceId)return;
+  status("monitorStatus",result.searchesRun+" searches · "+result.listingsSeen+" listings checked · "+result.newListings+" new leads · "+result.priceChanges+" rent changes · "+result.locationsFailed+" location failures"+(result.errors?.length?" · "+result.errors.length+" listing/search errors":"")+". "+result.note);
+  await loadProperties();
+ }catch(error){status("monitorStatus",error.message||"The sourcing monitor could not run.",true)}
+ finally{button.disabled=false}
 });
 function renderSearchResults(payload,searchWorkspaceId){
  const old=$("searchResults");if(old)old.remove();
