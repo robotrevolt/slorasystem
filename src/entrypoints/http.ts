@@ -248,7 +248,12 @@ async function handleApi(
     const supabaseUrl = process.env.SUPABASE_URL ?? "";
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
     if (!supabaseUrl || !serviceKey) return send(res, 503, JSON.stringify({ error: "monitoring_not_configured" }));
-    const dbHeaders = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json", Accept: "application/json" };
+    const dbHeaders: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json", Accept: "application/json" };
+    // New sb_secret keys are opaque API keys, not JWTs. Sending one as a
+    // bearer token makes PostgREST reject the request; the apikey header is
+    // sufficient and maps it to service_role. Keep Authorization for legacy
+    // JWT-based service_role keys during migration.
+    if (!serviceKey.startsWith("sb_secret_")) dbHeaders.Authorization = `Bearer ${serviceKey}`;
     const getRows = async (table: string, params: Record<string,string>) => {
       const u = new URL(`${supabaseUrl}/rest/v1/${table}`);
       u.search = new URLSearchParams(params).toString();
