@@ -171,7 +171,7 @@ async function main(): Promise<void> {
     if (path.startsWith("/api/")) {
       // This endpoint authenticates the Supabase session and workspace itself;
       // all legacy API routes remain protected by the private UK property token.
-      if (path !== "/api/saved-search" && path !== "/api/monitor" && !authorized(req)) return send(res, 401, JSON.stringify({ error: "unauthorized" }));
+      if (path !== "/api/saved-search" && path !== "/api/monitor" && path !== "/api/market-intelligence" && !authorized(req)) return send(res, 401, JSON.stringify({ error: "unauthorized" }));
       try {
         return await handleApi(path, req, res, ctx);
       } catch (err) {
@@ -484,7 +484,7 @@ async function handleApi(
 
   if (path === "/api/market-intelligence") {
     if (req.method !== "POST") return send(res, 405, JSON.stringify({ error: "method_not_allowed" }));
-    const token = (req.headers.authorization ?? "").replace(/^Bearer\\s+/i, "").trim();
+    const token = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "").trim();
     const workspaceId = String(body.workspaceId ?? "");
     const propertyId = String(body.propertyId ?? "");
     if (!token || !workspaceId || !propertyId) return send(res, 400, JSON.stringify({ error: "Missing sign-in, workspace or property details." }));
@@ -532,11 +532,11 @@ async function handleApi(
       const addressResult = await pmiGet("/addresses/search", { q: addressQuery, limit: "5" });
       const matches = Array.isArray(addressResult.results) ? addressResult.results as Array<{uprn:string|number;address:string;postcode:string;score:number;latitude?:number;longitude?:number}> : [];
       const match = matches[0];
-      if (!match || Number(match.score) < 0.72) {
+      if (!match || Number(match.score) < 0.85) {
         return send(res, 200, JSON.stringify({ ok:false, needsAddressReview:true, addressQuery, candidates:matches.slice(0,5), message:"PMI could not confidently resolve this address. No property-level revenue estimate was purchased." }));
       }
       const postcode = property.postcode || match.postcode;
-      const outcode = String(postcode ?? "").trim().toUpperCase().split(/\\s+/)[0];
+      const outcode = String(postcode ?? "").trim().toUpperCase().split(/\s+/)[0];
       if (!outcode) return send(res, 422, JSON.stringify({ error:"PMI resolved the property but did not return a usable postcode for market research." }));
       const market = await pmiGet("/str/market", { outcode, bedrooms:String(property.bedrooms), include:"summary,historical,grade" });
       const estimate = await pmiPost("/valuations/str-estimate", {
