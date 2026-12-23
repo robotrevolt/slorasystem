@@ -331,7 +331,7 @@ async function handleApi(
   }
 
   if (path === "/api/saved-search") {
-    const token = (req.headers.authorization ?? "").replace(/^Bearer\\s+/i, "").trim();
+    const token = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "").trim();
     const workspaceId = String(body.workspaceId ?? "");
     const searchId = String(body.searchId ?? "");
     if (!token || !workspaceId || !searchId) return send(res, 400, JSON.stringify({ error: "Missing sign-in or search details." }));
